@@ -116,6 +116,27 @@
     "pressureHpa": 1017.8,
     "windSpeed": 1.22
    }
+  },
+  {
+   "key": "f1-2026-11-27-lusail|Race",
+   "track": "lusail",
+   "series": "f1",
+   "session": "Race",
+   "start": "2026-11-29T19:00:00+03:00",
+   "model": "global models (ECMWF IFS, GFS, ICON)",
+   "issued": "2026-11-29T00:00:00.000Z",
+   "retrieved": "2026-11-29T10:26:55.211Z",
+   "leadH": 5.55,
+   "step": "hourly",
+   "forecast": {
+    "airTempC": 24.9,
+    "humidityPct": 60,
+    "pressureHpa": 1016.3,
+    "windSpeed": 1.6,
+    "windFromDeg": 94,
+    "trackTempC": 29.7
+   },
+   "sensor": null
   }
  ]
 }
