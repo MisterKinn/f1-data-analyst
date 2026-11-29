@@ -1,30 +1,31 @@
 # Race pace model
 
-Generated 2026-11-23T13:13:12.612Z. Season 2026; race-ratio change vs earlier seasons ×0.9836, slope change ×0.860.
+Generated 2026-11-29T18:50:57.969Z. Season 2026; race-ratio change vs earlier seasons ×0.9836, slope change ×0.858.
 
-Leave-out test (leading race pace, earlier seasons + real pole): 0.64% RMS over 17 races.
+Leave-out test (leading race pace, earlier seasons + real pole): 0.62% RMS over 18 races.
 
-Races already run (all seasons), reproduced from the stored factors: largest error 0.000% over 144 races.
+Races already run (all seasons), reproduced from the stored factors: largest error 0.000% over 145 races.
 
 | Track | Season | Fitted from | Error % |
 |---|---|---|---|
-| melbourne | 2026 | 2018+2019+2022+2023+2024 | -0.39 |
-| spielberg | 2026 | 2018+2019+2020+2021+2022+2023+2024+2025 | -0.68 |
+| melbourne | 2026 | 2018+2019+2022+2023+2024 | -0.34 |
+| spielberg | 2026 | 2018+2019+2020+2021+2022+2023+2024+2025 | -0.64 |
 | baku | 2026 | 2018+2019+2021+2022+2023+2024+2025 | 0.36 |
-| spa-francorchamps | 2026 | 2018+2019+2020+2022+2024+2025 | 0.02 |
+| spa-francorchamps | 2026 | 2018+2019+2020+2022+2024+2025 | 0.07 |
 | silverstone | 2026 | 2018+2019+2020+2021+2022+2023 | 0.22 |
 | shanghai | 2026 | 2018+2019+2024+2025 | 0.47 |
-| hungaroring | 2026 | 2018+2019+2020+2023+2024+2025 | -1.43 |
+| hungaroring | 2026 | 2018+2019+2020+2023+2024+2025 | -1.38 |
 | suzuka | 2026 | 2018+2019+2023+2024+2025 | 0.75 |
 | singapore | 2026 | 2018+2019+2022+2023+2024+2025 | 0.41 |
-| austin | 2026 | 2018+2019+2021+2022+2023+2024+2025 | -0.21 |
-| montreal | 2026 | 2019+2022+2023+2025 | -0.65 |
+| austin | 2026 | 2018+2019+2021+2022+2023+2024+2025 | -0.16 |
+| montreal | 2026 | 2019+2022+2023+2025 | -0.61 |
 | monza | 2026 | 2019+2020+2021+2022+2023+2024+2025 | 0.19 |
-| mexico-city | 2026 | 2019+2021+2022+2023+2024+2025 | -0.03 |
+| mexico-city | 2026 | 2019+2021+2022+2023+2024+2025 | 0.02 |
 | catalunya | 2026 | 2019+2020+2021+2022+2023+2024+2025 | 0.31 |
 | monte-carlo | 2026 | 2021+2024+2025 | 0.57 |
-| miami | 2026 | 2022+2023+2024+2025 | -1.42 |
-| las-vegas | 2026 | 2023+2024+2025 | -0.46 |
+| lusail | 2026 | 2021+2023+2024+2025 | -0.75 |
+| miami | 2026 | 2022+2023+2024+2025 | -1.37 |
+| las-vegas | 2026 | 2023+2024+2025 | -0.42 |
 
 ## Track factors
 
@@ -35,7 +36,7 @@ Races already run (all seasons), reproduced from the stored factors: largest err
 | baku | 1.0549 (2026) | -0.065 | 23.1 | -0.010 / 0.006 / 0.023 | -0.05 / 0.00 |
 | sakhir | 1.0687 (mid-pace) | -0.058 | 24.0 | 0.113 / 0.106 / 0.117 | -0.10 / -0.02 |
 | spa-francorchamps | 1.0611 (2026) | -0.062 | 22.8 | 0.066 / 0.064 / 0.046 | 0.00 / 0.29 |
-| interlagos | 1.0647 (mid-pace) | -0.050 | 23.0 | 0.025 / 0.055 / 0.076 | -0.00 / -0.11 |
+| interlagos | 1.0648 (mid-pace) | -0.050 | 23.0 | 0.025 / 0.055 / 0.076 | -0.00 / -0.11 |
 | silverstone | 1.0714 (2026) | -0.066 | 20.9 | 0.079 / 0.054 / 0.068 | -0.32 / 0.05 |
 | shanghai | 1.0614 (2026) | -0.066 | 33.2 | 0.077 / 0.116 / 0.026 | 0.18 / 0.52 |
 | french | 1.0757 (mid-pace) | -0.059 | 26.3 | 0.017 / 0.048 / 0.047 | 0.12 / 0.17 |
@@ -57,8 +58,8 @@ Races already run (all seasons), reproduced from the stored factors: largest err
 | tuscan | 1.0996 (mid-pace) | -0.065 | 25.4 | 0.014 / 0.059 / 0.091 | 0.44 / 0.18 |
 | zandvoort | 1.0760 (mid-pace) | -0.034 | 20.9 | 0.047 / 0.042 / 0.035 | -0.27 / -0.08 |
 | monte-carlo | 1.0733 (2026) | -0.020 | 22.3 | 0.021 / 0.033 / 0.044 | -0.25 / 0.11 |
-| lusail | 1.0718 (mid-pace) | -0.067 | 27.9 | 0.077 / 0.008 / 0.015 | 0.04 / -0.12 |
-| jeddah | 1.0658 (mid-pace) | -0.065 | 21.3 | 0.058 / 0.028 / 0.014 | -0.03 / 0.32 |
+| lusail | 1.0782 (2026) | -0.056 | 27.7 | 0.077 / 0.080 / 0.049 | 0.04 / 0.03 |
+| jeddah | 1.0658 (mid-pace) | -0.064 | 21.3 | 0.058 / 0.028 / 0.014 | -0.03 / 0.32 |
 | miami | 1.0613 (2026) | -0.009 | 19.8 | -0.020 / 0.020 / 0.021 | -0.34 / -0.54 |
 | las-vegas | 1.0527 (2026) | -0.032 | 22.2 | -0.039 / -0.042 / 0.040 | -0.04 / 0.19 |
 | kuala-lumpur | 1.0800 (2026) | -0.078 | 27.0 | 0.053 / 0.068 / 0.112 | 0.21 / -0.20 |
@@ -78,21 +79,21 @@ Lap times (best strategy): L1 99.32, L6 99.15, L11 98.99, L16 98.83, L21 98.67, 
 
 | Strategy | Race time | Gap |
 |---|---|---|
-| M32-H25 | 86:12.515 | +0.0 s |
-| H25-M32 | 86:12.515 | +0.0 s |
-| S8-M49 | 86:18.755 | +6.2 s |
+| M22-H35 | 87:05.638 | +0.0 s |
+| H35-M22 | 87:05.638 | +0.0 s |
+| S22-H35 | 87:05.897 | +0.3 s |
 
-Lap times (best strategy): L1 92.04, L6 91.74, L11 91.45, L16 91.15, L21 90.85, L26 90.56, L31 90.26, L36 89.62, L41 89.36, L46 89.10, L51 88.84, L56 88.58, L57 88.53
+Lap times (best strategy): L1 91.89, L6 92.02, L11 92.14, L16 92.26, L21 92.38, L26 90.68, L31 90.65, L36 90.62, L41 90.58, L46 90.55, L51 90.52, L56 90.48, L57 90.48
 
 ## yas-marina-circuit: pole 1:24.923, 58 laps
 
 | Strategy | Race time | Gap |
 |---|---|---|
-| M24-H34 | 88:04.154 | +0.0 s |
-| H34-M24 | 88:04.154 | +0.0 s |
-| H36-S22 | 88:07.159 | +3.0 s |
+| M24-H34 | 88:04.156 | +0.0 s |
+| H34-M24 | 88:04.156 | +0.0 s |
+| H36-S22 | 88:07.162 | +3.0 s |
 
-Lap times (best strategy): L1 91.12, L6 91.27, L11 91.42, L16 91.57, L21 91.73, L26 90.20, L31 90.20, L36 90.19, L41 90.18, L46 90.18, L51 90.17, L56 90.16, L58 90.16
+Lap times (best strategy): L1 91.12, L6 91.27, L11 91.42, L16 91.57, L21 91.72, L26 90.20, L31 90.20, L36 90.19, L41 90.18, L46 90.18, L51 90.17, L56 90.17, L58 90.16
 
 ## Fit log
 
@@ -286,6 +287,7 @@ Lap times (best strategy): L1 91.12, L6 91.27, L11 91.42, L16 91.57, L21 91.73, 
 - 2026 mexico-city: 1057 clean laps, ratio 1.0644, slope -0.027 s/lap, fit RMS 0.47 s
 - 2026 miami: 783 clean laps, ratio 1.0613, slope -0.009 s/lap, fit RMS 0.61 s
 - 2026 monte-carlo: 1135 clean laps, ratio 1.0733, slope -0.020 s/lap, fit RMS 1.14 s
+- 2026 lusail: 1007 clean laps, ratio 1.0782, slope -0.056 s/lap, fit RMS 0.64 s
 - 2026 singapore: 983 clean laps, ratio 1.0741, slope -0.041 s/lap, fit RMS 0.78 s
 - 2026 madring: 954 clean laps, ratio 1.0915, slope -0.075 s/lap, fit RMS 1.06 s
 - 2026 interlagos: 753 clean laps, ratio – (wet qualifying), slope -0.083 s/lap, fit RMS 1.17 s
