@@ -1,6 +1,6 @@
 {
  "source": "OpenF1 race control (copies of F1 race-control messages)",
- "generatedAt": "2026-11-29T00:56:13.666Z",
+ "generatedAt": "2026-11-29T18:46:37.148Z",
  "sessions": {
   "9684": {
    "year": 2025,
@@ -4125,6 +4125,37 @@
    },
    "ot": {
     "start": "on",
+    "end": "on"
+   }
+  },
+  "11428": {
+   "year": 2026,
+   "track": "lusail",
+   "circuit": "Lusail",
+   "session": "Race",
+   "start": "2026-11-29T16:00:00+00:00",
+   "end": "2026-11-29T18:00:00+00:00",
+   "events": [
+    {
+     "t": "2026-11-29T15:57:02+00:00",
+     "kind": "ot",
+     "state": "off",
+     "lap": 1
+    },
+    {
+     "t": "2026-11-29T16:04:52+00:00",
+     "kind": "ot",
+     "state": "on",
+     "lap": 1
+    }
+   ],
+   "grip": {
+    "start": "normal",
+    "end": "normal",
+    "changes": 0
+   },
+   "ot": {
+    "start": "off",
     "end": "on"
    }
   },
