@@ -30,7 +30,19 @@
     ],
     "topSpeedKph": 322
    },
-   "result": null
+   "result": {
+    "lap": 81.695,
+    "sectors": [
+     30.173,
+     27.514,
+     24.008
+    ],
+    "driver": "RUS",
+    "source": "TracingInsights pole (f1-poles-data.js)",
+    "addedAt": "2026-11-30T00:58:41.050Z",
+    "errS": 3.887,
+    "errPct": 4.758
+   }
   },
   {
    "key": "f1-2026-12-04-yas-marina|2026",
