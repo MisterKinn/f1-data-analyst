@@ -1,6 +1,6 @@
 {
  "source": "FIA F1 event documents \"Power Unit Information\" (2026)",
- "generatedAt": "2026-11-28T16:18:43.249Z",
+ "generatedAt": "2026-12-03T07:02:40.973Z",
  "events": {
   "interlagos": {
    "event": "São Paulo Grand Prix",
@@ -1698,6 +1698,82 @@
     "title": "Doc 30 - Power Unit Information V2",
     "url": "https://www.fia.com/system/files/decision-document/2026_qatar_grand_prix_-_power_unit_information_v2.pdf",
     "published": "Published on 28.11.26 17:05 CET"
+   }
+  },
+  "yas-marina-circuit": {
+   "event": "Abu Dhabi Grand Prix",
+   "raceMJ": 8.5,
+   "raceOvertakeMJ": 9,
+   "qualiMJ": 6.5,
+   "practiceMJ": 9,
+   "outLapMJ": 9,
+   "round": 23,
+   "centrelineKm": 5.281,
+   "alt": [
+    {
+     "sector": "T12-T16",
+     "from": 4300,
+     "to": 5000,
+     "qOnly": false
+    }
+   ],
+   "bigCut": [
+    {
+     "sector": "T12-T14",
+     "from": 4300,
+     "to": 4520,
+     "qOnly": false,
+     "maxKW": 350
+    },
+    {
+     "sector": "T15-T16",
+     "from": 4780,
+     "to": 4950,
+     "qOnly": false,
+     "maxKW": 350
+    },
+    {
+     "sector": "[Exit T16]",
+     "from": 5000,
+     "to": 5200,
+     "qOnly": true,
+     "maxKW": 350
+    }
+   ],
+   "reset": [
+    {
+     "sector": "Exit T2",
+     "from": 800,
+     "to": 1050,
+     "qOnly": false
+    },
+    {
+     "sector": "[Exit T16]",
+     "from": 5100,
+     "to": 5300,
+     "qOnly": true
+    }
+   ],
+   "speed": [
+    {
+     "sector": "T2-T3",
+     "from": 550,
+     "to": 850,
+     "qOnly": false,
+     "kph": 270
+    }
+   ],
+   "overtake": {
+    "detectionM": 5052,
+    "activationM": 5109,
+    "tbc": false
+   },
+   "powerLimitedDistanceM": 3065,
+   "rampKWs": 100,
+   "document": {
+    "title": "Doc 5 - Power Unit Information",
+    "url": "https://www.fia.com/system/files/decision-document/2026_abu_dhabi_grand_prix_-_power_unit_information.pdf",
+    "published": "Published on 03.12.26 07:58 CET"
    }
   }
  }
