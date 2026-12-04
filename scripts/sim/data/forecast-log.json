@@ -165,7 +165,15 @@
     "windFromDeg": 302,
     "trackTempC": 43.8
    },
-   "sensor": null
+   "sensor": {
+    "source": "OpenF1 weather, session 11429",
+    "n": 79,
+    "airTempC": 28.26,
+    "trackTempC": 37.43,
+    "humidityPct": 54.66,
+    "pressureHpa": 1014.65,
+    "windSpeed": 2.88
+   }
   },
   {
    "key": "f1-2026-12-04-yas-marina|FP2",
