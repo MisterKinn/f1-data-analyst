@@ -194,7 +194,15 @@
     "windFromDeg": 297,
     "trackTempC": 33.5
    },
-   "sensor": null
+   "sensor": {
+    "source": "OpenF1 weather, session 11430",
+    "n": 84,
+    "airTempC": 26.09,
+    "trackTempC": 29.81,
+    "humidityPct": 59.78,
+    "pressureHpa": 1014.79,
+    "windSpeed": 2.21
+   }
   }
  ]
 }
