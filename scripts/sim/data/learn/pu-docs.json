@@ -1,6 +1,6 @@
 {
  "source": "FIA F1 event documents \"Power Unit Information\" (2026)",
- "generatedAt": "2026-12-03T07:02:40.973Z",
+ "generatedAt": "2026-12-04T06:48:26.012Z",
  "events": {
   "interlagos": {
    "event": "São Paulo Grand Prix",
@@ -1771,9 +1771,9 @@
    "powerLimitedDistanceM": 3065,
    "rampKWs": 100,
    "document": {
-    "title": "Doc 5 - Power Unit Information",
-    "url": "https://www.fia.com/system/files/decision-document/2026_abu_dhabi_grand_prix_-_power_unit_information.pdf",
-    "published": "Published on 03.12.26 07:58 CET"
+    "title": "Doc 9 - Power Unit Information V2",
+    "url": "https://www.fia.com/system/files/decision-document/2026_abu_dhabi_grand_prix_-_power_unit_information_v2.pdf",
+    "published": "Published on 03.12.26 16:30 CET"
    }
   }
  }
