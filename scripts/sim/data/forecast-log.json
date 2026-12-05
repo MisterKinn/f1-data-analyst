@@ -224,6 +224,27 @@
     "trackTempC": 41.3
    },
    "sensor": null
+  },
+  {
+   "key": "f1-2026-12-04-yas-marina|Qualifying",
+   "track": "yas-marina-circuit",
+   "series": "f1",
+   "session": "Qualifying",
+   "start": "2026-12-05T18:00:00+04:00",
+   "model": "global models (ECMWF IFS, GFS, ICON)",
+   "issued": "2026-12-04T18:00:00.000Z",
+   "retrieved": "2026-12-05T08:28:40.195Z",
+   "leadH": 5.52,
+   "step": "hourly",
+   "forecast": {
+    "airTempC": 24.2,
+    "humidityPct": 67,
+    "pressureHpa": 1014.2,
+    "windSpeed": 3.6,
+    "windFromDeg": 308,
+    "trackTempC": 29.2
+   },
+   "sensor": null
   }
  ]
 }
