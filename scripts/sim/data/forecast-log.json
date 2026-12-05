@@ -223,7 +223,15 @@
     "windFromDeg": 310,
     "trackTempC": 41.3
    },
-   "sensor": null
+   "sensor": {
+    "source": "OpenF1 weather, session 11431",
+    "n": 82,
+    "airTempC": 26.92,
+    "trackTempC": 35.25,
+    "humidityPct": 61.49,
+    "pressureHpa": 1014.31,
+    "windSpeed": 2.42
+   }
   },
   {
    "key": "f1-2026-12-04-yas-marina|Qualifying",

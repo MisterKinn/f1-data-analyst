@@ -53,5 +53,5 @@ sensor mean over the session is added (F1: OpenF1 weather; WEC / Al Kamel: not y
 <!-- forecast-log:start -->
 | Model | Sessions | Air °C bias / RMS | Track °C (estimate) bias / RMS | Humidity % bias / RMS | Wind m/s bias / RMS |
 |---|---:|---|---|---|---|
-| global models (ECMWF IFS, GFS, ICON) | 7 | -0.22 / 0.38 | +2.36 / 3.04 | +1.75 / 5.75 | +1.25 / 1.87 |
+| global models (ECMWF IFS, GFS, ICON) | 8 | -0.25 / 0.39 | +2.82 / 3.56 | +1.28 / 5.43 | +1.49 / 2.08 |
 <!-- forecast-log:end -->
