@@ -203,6 +203,27 @@
     "pressureHpa": 1014.79,
     "windSpeed": 2.21
    }
+  },
+  {
+   "key": "f1-2026-12-04-yas-marina|FP3",
+   "track": "yas-marina-circuit",
+   "series": "f1",
+   "session": "FP3",
+   "start": "2026-12-05T14:30:00+04:00",
+   "model": "global models (ECMWF IFS, GFS, ICON)",
+   "issued": "2026-12-04T18:00:00.000Z",
+   "retrieved": "2026-12-05T05:27:15.397Z",
+   "leadH": 5.05,
+   "step": "hourly",
+   "forecast": {
+    "airTempC": 26.5,
+    "humidityPct": 59.5,
+    "pressureHpa": 1013.8,
+    "windSpeed": 5.6,
+    "windFromDeg": 310,
+    "trackTempC": 41.3
+   },
+   "sensor": null
   }
  ]
 }
