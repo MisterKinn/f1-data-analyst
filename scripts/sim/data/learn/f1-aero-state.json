@@ -1,6 +1,6 @@
 {
  "source": "OpenF1 race control (copies of F1 race-control messages)",
- "generatedAt": "2026-12-06T00:56:02.417Z",
+ "generatedAt": "2026-12-06T15:46:45.243Z",
  "sessions": {
   "9684": {
    "year": 2025,
@@ -4180,6 +4180,37 @@
    },
    "ot": {
     "start": "on",
+    "end": "on"
+   }
+  },
+  "11436": {
+   "year": 2026,
+   "track": "yas-marina-circuit",
+   "circuit": "Yas Marina Circuit",
+   "session": "Race",
+   "start": "2026-12-06T13:00:00+00:00",
+   "end": "2026-12-06T15:00:00+00:00",
+   "events": [
+    {
+     "t": "2026-12-06T12:57:01+00:00",
+     "kind": "ot",
+     "state": "off",
+     "lap": 1
+    },
+    {
+     "t": "2026-12-06T13:04:48+00:00",
+     "kind": "ot",
+     "state": "on",
+     "lap": 1
+    }
+   ],
+   "grip": {
+    "start": "normal",
+    "end": "normal",
+    "changes": 0
+   },
+   "ot": {
+    "start": "off",
     "end": "on"
    }
   },
