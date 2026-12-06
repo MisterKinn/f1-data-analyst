@@ -261,6 +261,27 @@
     "pressureHpa": 1014.87,
     "windSpeed": 1.52
    }
+  },
+  {
+   "key": "f1-2026-12-04-yas-marina|Race",
+   "track": "yas-marina-circuit",
+   "series": "f1",
+   "session": "Race",
+   "start": "2026-12-06T17:00:00+04:00",
+   "model": "global models (ECMWF IFS, GFS, ICON)",
+   "issued": "2026-12-05T18:00:00.000Z",
+   "retrieved": "2026-12-06T07:26:50.946Z",
+   "leadH": 5.55,
+   "step": "hourly",
+   "forecast": {
+    "airTempC": 25.4,
+    "humidityPct": 70,
+    "pressureHpa": 1013.9,
+    "windSpeed": 3.1,
+    "windFromDeg": 327,
+    "trackTempC": 32.8
+   },
+   "sensor": null
   }
  ]
 }
