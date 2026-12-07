@@ -73,7 +73,19 @@
     ],
     "topSpeedKph": 311
    },
-   "result": null
+   "result": {
+    "lap": 83.956,
+    "sectors": [
+     17.196,
+     35.882,
+     30.878
+    ],
+    "driver": "HAD",
+    "source": "TracingInsights pole (f1-poles-data.js)",
+    "addedAt": "2026-12-07T00:57:07.714Z",
+    "errS": 0.057,
+    "errPct": 0.068
+   }
   }
  ]
 }
