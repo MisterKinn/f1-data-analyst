@@ -18,6 +18,7 @@ const PAGES = {
     en: ['Useful websites', 'Find official FIA documents, timing records, motorsport reporting and engineering resources, with official records distinguished from reporting.'],
   },
   '/garage': {ko:['머신 설계와 고스트 레이스','직접 설계한 머신으로 세 서킷에서 경쟁합니다.'],en:['Garage','Design a car and race on three circuits.']},
+  '/grand-prix': {ko:['나만의 가상 그랑프리','역대 F1 머신과 WEC 하이퍼카를 골라 같은 조건에서 고스트 레이스를 펼쳐 보세요.'],en:['Your virtual Grand Prix','Race F1 generations and WEC Hypercars under identical conditions.']},
   '/strategy': {ko:['StrategySim','F1 서킷별 타이어 조합과 피트 정차 시점을 비교합니다.'],en:['StrategySim','Compare F1 tyres and pit windows']},
   '/racing': {ko:['Racing','대회별 경기 일정과 결과, 챔피언십 순위를 확인하세요.'],en:['Racing','Calendars, results and standings']},
   '/story': {ko:['꽁보다의 분석 방식','꽁보다 모터스포츠의 이름과 분석 방식, 데이터 출처를 소개합니다.'],en:['How Kongboda works','How Kongboda uses racing models and published sources.']},
@@ -64,7 +65,7 @@ const SERIES = {
 };
 
 export const publicSitePaths = Object.freeze([
-  '/', '/about', '/guide', '/resources', '/simulation', '/garage', '/strategy', '/racing', '/story', '/setup', '/bop', '/ai', '/privacy',
+  '/', '/about', '/guide', '/resources', '/simulation', '/garage', '/grand-prix', '/strategy', '/racing', '/story', '/setup', '/bop', '/ai', '/privacy',
   ...Object.keys(SERIES).map(slug => `/championships/${slug}`),
 ]);
 

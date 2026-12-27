@@ -43,6 +43,7 @@ export function duel(lang, page) {
   </div>
   <div class="race-guide" data-no-translate>
     <div class="race-recent" hidden></div>
+    <div class="gp-invite"><a href="/grand-prix">${t("나만의 가상 그랑프리","Your virtual Grand Prix")} ↗</a><span>${t("한 서킷에서 최대 6대가 달립니다.","Race up to six cars on one circuit.")}</span><a href="/grand-prix?preset=eras">${t("역대 F1 대결","F1 through time")} ↗</a></div>
     <h2>${t("어떤 장면이 궁금하세요?","What caught your eye?")}</h2>
     <div class="race-tools">${guides}</div>
     <section class="race-question">
@@ -113,6 +114,10 @@ export const gridCss = `
 .race-question p,.race-sources p{margin:0 0 14px}
 .race-question a,.race-sources a{display:inline-block;margin-right:18px;color:var(--mint);font-weight:650}
 .race-sources{padding:16px 0 32px}
+.gp-invite{display:flex;align-items:center;flex-wrap:wrap;gap:12px 24px;padding-bottom:24px;margin-bottom:28px;border-bottom:1px solid var(--line)}
+.gp-invite a{color:var(--mint);font-weight:700;text-decoration:none;padding:10px 0}
+.gp-invite a:first-child{font-size:clamp(21px,2vw,26px)}
+.gp-invite span{flex:1 1 240px}
 .race-recent:not([hidden]){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-bottom:18px;margin-bottom:22px;border-bottom:1px solid var(--line)}
 .race-recent a{color:var(--mint);overflow-wrap:anywhere}
 .race-recent button,.race-screen summary{min-height:44px;cursor:pointer;line-height:1.6}

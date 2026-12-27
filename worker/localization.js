@@ -1,6 +1,8 @@
 import {setupTranslations} from './briefing-guide.js';
 // Explicit translations shared by server markup and dynamic browser updates.
 export const translations = {
+ "나만의 가상 그랑프리":"Your virtual Grand Prix",
+ "역대 F1 대결":"F1 through time",
  "오늘의 모터스포츠 질문":"Today's motorsport question",
  "최근 비교 이어보기":"Resume comparison",
  "이 기기에서 지우기":"Forget on this device",
