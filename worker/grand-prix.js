@@ -67,7 +67,7 @@ export function grandPrixPage(params, lang) {
     t = (ko, eng) => (en ? eng : ko);
   const race = grandPrix(params);
   if (!race)
-    return `<section data-no-translate><h1>${t("서로 다른 머신을 2대 이상 골라 주세요.", "Choose at least two different cars.")}</h1><a href="/grand-prix">${t("다시 선택하기", "Choose again")} ↗</a></section>`;
+    return `<section data-no-translate><h1>${t("서로 다른 차를 2대 이상 골라 주세요.", "Choose at least two different cars.")}</h1><a href="/grand-prix">${t("다시 선택하기", "Choose again")} ↗</a></section>`;
   const { track, count, weather, rows, airTempC, trackTempC } = race;
   const label = (id) => trackLabel(id, tracks[id]);
   const name = label(track);
@@ -84,7 +84,7 @@ export function grandPrixPage(params, lang) {
  <div class="gp-layout">
  <form action="/grand-prix#race" method="get">
  <div class="gp-presets">${preset("mixed", mixed, t("F1 × 하이퍼카", "F1 × Hypercars"))}${preset("eras", eras, t("역대 F1 대결", "F1 through time"))}</div>
- <fieldset><legend>${t("출전 머신 · 2~6대", "Grid · 2–6 cars")}</legend>
+ <fieldset><legend>${t("출전 차 · 2~6대", "Grid · 2–6 cars")}</legend>
  ${roster.map(([id, title, color]) => `<label><input type="checkbox" name="entry" value="${id}" style="accent-color:${color}" ${rows.some((r) => r.id === id) ? "checked" : ""}>${title}</label>`).join("")}</fieldset>
  <small>${t("2019는 뮌헨공대 기준 모델, 2027*은 예측 사양입니다.", "2019 uses the TUM reference car. 2027* is a projection.")}</small>
  <label>${t("서킷", "Circuit")}<select name="track">${circuits.map((id) => option(id, label(id), track)).join("")}</select></label>
@@ -100,20 +100,20 @@ export function grandPrixPage(params, lang) {
  <small role="status"></small></form>
  <section id="race">
  <div class="gp-head"><strong>${name}</strong><span>${count} ${count === 1 ? "LAP" : "LAPS"} · ${airTempC}° / ${trackTempC}°</span></div>
- <canvas aria-label="${t("서킷 위 머신별 위치", "Car positions on the circuit")}"></canvas>
+ <canvas aria-label="${t("서킷 위 각 차의 위치", "Car positions on the circuit")}"></canvas>
  <div class="gp-controls">
  <button id="play" type="button">▶ ${t("출발", "Start")}</button>
  <select id="speed" aria-label="${t("재생 속도", "Playback speed")}">${[1, 5, 10, 25, 50].map((v) => option(v, v + "×", 10)).join("")}</select>
  <output></output>
  <input type="range" aria-label="${t("경과 시간", "Elapsed time")}" min="0" max="${rows.at(-1).total}" step="1" value="0">
  </div>
- <div class="gp-table"><div><span>${t("순위", "Pos")}</span><span>${t("머신", "Car")}</span><span>${t("한 랩", "Lap time")}</span><span id="column">${t("합계 / 격차", "Total / gap")}</span></div>
+ <div class="gp-table"><div><span>${t("순위", "Pos")}</span><span>${t("차", "Car")}</span><span>${t("한 랩", "Lap time")}</span><span id="column">${t("합계 / 격차", "Total / gap")}</span></div>
  ${rows.map((r) => `<div data-id="${r.id}"><b></b><strong style="color:${r.color}">${r.label}</strong><span></span><span></span></div>`).join("")}</div>
  <div class="gp-actions"><button id="finish">${t("최종 결과", "Finish")}</button><button id="save">${t("결과 PNG 저장", "Save result PNG")}</button></div>
  </section></div>
  <p>${t("고스트 레이스 · 건조 노면, 무풍. LapSim의 동일 조건 단일 랩을 반복해 완주 시간을 계산합니다. 정지 출발, 차량 간 간섭, 연료·타이어 변화와 피트스톱은 반영하지 않습니다. 실제 경기 기록이나 공식 순위가 아닙니다.", "Ghost race · dry and still. Finish time repeats one LapSim flying lap under fixed conditions. Standing starts, traffic, fuel changes, tyre wear and pit stops are excluded. These are model results, not official times.")}</p>
  ${trackWarn(track, tracks[track]) ? `<p>⚠️ ${t("이 서킷은 예측 오차가 클 수 있습니다.", "Predictions may be less reliable at this circuit.")}</p>` : ""}
- <a href="/simulation?track=${track}&amp;car=${rows[0].id}&amp;vs=${rows[1].id}#compare">${t("상위 두 머신을 LapSim에서 자세히 비교하기", "Compare the top two in LapSim")} ↗</a>
+ <a href="/simulation?track=${track}&amp;car=${rows[0].id}&amp;vs=${rows[1].id}#compare">${t("1위와 2위 차를 LapSim에서 자세히 비교하기", "Compare the top two in LapSim")} ↗</a>
  <small>${t("LapSim에서는 세션별 날씨와 기록 보정이 적용돼 결과가 달라질 수 있습니다.", "LapSim can differ due to session weather and recorded-lap corrections.")}</small>
  <script type="application/json" id="gp-data">${data}</script><script>(${raceClient.toString()})();</script></section>`;
 }
@@ -170,7 +170,7 @@ function raceClient() {
     if (form.querySelectorAll("input:checked").length < 2) {
       e.preventDefault();
       status.textContent = t(
-        "머신을 2대 이상 선택하세요.",
+        "차를 2대 이상 선택하세요.",
         "Choose at least two cars.",
       );
       return;

@@ -19,17 +19,17 @@ export function duel(lang, page) {
     return `<a href="${link(r)}" data-pair="${t(r[3],r[4])} · ${r[5]}" data-poles="${poles}" aria-current="${!i}"><b>${t(r[3],r[4])}</b><span>${t(r[6],r[7])}</span></a>`;
   }).join("");
   const guides = [
-    ["LapSim","/simulation","어떤 머신이 더 빠를까?","Which car is quicker?","랩타임과 구간별 속도","Lap times and speed traces"],
+    ["LapSim","/simulation","어떤 차가 더 빠를까?","Which car is quicker?","랩타임과 구간별 속도","Lap times and speed traces"],
     ["StrategySim","/strategy?track=monza&challenge=1","지금 피트에 들어갈까?","Should I pit now?","타이어 교체 시점별 완주 시간","Race time by pit window"],
     ["SetupSim","/setup?track=monza&wet=1","비가 오면 무엇을 바꿀까?","What changes in the rain?","윙 각도와 차고 조절","Wing and ride height adjustments"],
     ["BoPSim","/bop","제조사별 성능은 어떻게 맞출까?","How are manufacturers balanced?","무게와 출력에 따른 기록 변화","Weight and power effects"],
-    ["Garage","/garage","내가 만든 머신으로 달린다면?","How fast is my own design?","머신 설계와 고스트 레이스","Car design and ghost races"],
+    ["Garage","/garage","내가 만든 차로 달린다면?","How fast is my own design?","차 설계와 고스트 레이스","Car design and ghost races"],
     ["Racing","/racing","다음 경기는 언제일까?","When is the next race?","경기 일정과 결과","Calendar and results"],
   ].map(([name,path,k,e,ko,en])=>`<a href="${path}"><small>${name}</small><strong>${t(k,e)} ↗</strong><span>${t(ko,en)}</span></a>`).join("");
   return `<div class="race-cover" data-no-translate>
     <section class="grid-title">
       <h1>${t("알고 보면,<br>더 재밌는 레이스.","See more<br>in every lap.")}</h1>
-      <p>${t("꽁보다는 실제 경기 기록을 바탕으로 F1과 내구 레이스를 시뮬레이션합니다. 두 머신이 어디서 시간을 벌었는지 한 바퀴를 따라가 보세요.","Kongboda simulates Formula 1 and endurance racing using real race data. Follow two cars around a lap to see where each gains time.")}</p>
+      <p>${t("꽁보다는 실제 경기 기록을 바탕으로 F1과 내구 레이스를 시뮬레이션합니다. 두 차가 어디서 시간을 벌었는지 한 바퀴를 따라가 보세요.","Kongboda simulates Formula 1 and endurance racing using real race data. Follow two cars around a lap to see where each gains time.")}</p>
       <div class="grid-choices"><a class="button primary" href="${link(races[0])}">${t("직접 비교하기","Compare cars")} ↗</a><a href="/ai">${t("내 AI에 연결하기","Connect your AI")} ↗</a></div>
       <a href="#how-it-works">${t("꽁보다의 뜻과 분석 방식","Our name and methods")} ↓</a>
     </section>
@@ -37,7 +37,7 @@ export function duel(lang, page) {
     <section class="race-screen">
       <small>${t("예시 대결 · 모델 예측","EXAMPLE · MODEL PROJECTION")}</small>
       <h2>${t("몬자","Monza")} · F1 2027 vs 2026</h2>
-      <p class="grid-takeaway" role="status">${t("두 머신의 랩타임을 계산하고 있습니다…","Calculating both laps…")}</p>
+      <p class="grid-takeaway" role="status">${t("두 차의 랩타임을 계산하고 있습니다…","Calculating both laps…")}</p>
       <div class="grid-duel">${page}</div>
     </section>
   </div>
@@ -477,7 +477,7 @@ export function gridClient() {
        t("상대가 낡은 타이어로 달리는 동안 새 타이어로 격차를 줄이는 전략을 언더컷이라고 합니다. 피트에서 나온 뒤 앞차에 막히면 이득이 사라질 수 있어요.","An undercut uses fresh tyres to close the gap while a rival stays out on worn tyres. Traffic after the stop can cancel that advantage."),
        "/strategy?track=monza&challenge=1",t("피트 시점 바꿔보기","Try a different pit lap")],
       [t("최고 속도가 높아도 한 바퀴가 느릴 수 있을까요?","Can the faster car on the straight lose the lap?"),
-       t("직선에서 번 시간보다 제동과 코너에서 잃은 시간이 크면 그렇습니다. 스파에서 두 머신의 속도 그래프를 따라가 보세요.","Time lost under braking and in corners can outweigh a straight-line advantage. Follow both speed traces at Spa."),
+       t("직선에서 번 시간보다 제동과 코너에서 잃은 시간이 크면 그렇습니다. 스파에서 두 차의 속도 그래프를 따라가 보세요.","Time lost under braking and in corners can outweigh a straight-line advantage. Follow both speed traces at Spa."),
        choices[1].href,t("스파에서 비교하기","Compare at Spa")],
       [t("비가 오면 왜 제동을 일찍 시작할까요?","Why brake earlier in the wet?"),
        t("젖은 노면에서는 타이어가 낼 수 있는 제동력이 줄어듭니다. 같은 속도로 코너에 진입하려면 더 긴 거리가 필요해요.","Wet tyres have less grip on a soaked track than slicks on a dry one. Slowing to the same corner entry speed takes more distance."),
@@ -710,7 +710,7 @@ export function gridClient() {
           "p",
           "fine",
           t(
-            "이 브라우저에 최근 20건을 보관합니다. 차이는 현재 첫 번째 머신 기준입니다. 열면 서킷, 머신과 수동 날씨로 다시 계산합니다.",
+            "이 브라우저에 최근 20건을 보관합니다. 차이는 현재 첫 번째 차 기준입니다. 열면 서킷, 차와 수동 날씨로 다시 계산합니다.",
             "Last 20 saves on this browser. Differences use the current first car. Reopen to rerun the circuit, cars and manual weather.",
           ),
         ),
@@ -907,7 +907,7 @@ export function gridClient() {
         "p",
         "fine",
         t(
-          "양수면 첫 머신이 상대보다 그만큼 빠릅니다. 기온 25°C, 노면 35°C, 무풍에서 세션 보정 없이 비교합니다. 직선은 곡률 반경 1km 초과 구간입니다. 서킷을 열면 보정이 포함된 LapSim 기록이 표시됩니다.",
+          "양수면 첫 번째 차가 상대보다 그만큼 빠릅니다. 기온 25°C, 노면 35°C, 무풍에서 세션 보정 없이 비교합니다. 직선은 곡률 반경 1km 초과 구간입니다. 서킷을 열면 보정이 포함된 LapSim 기록이 표시됩니다.",
           "Positive means a shorter lap for the first car. Air 25°C, track 35°C, still air, no session corrections. Straights have radius over 1 km. Open a circuit for the calibrated LapSim view.",
         ),
       ),
@@ -929,7 +929,7 @@ export function gridClient() {
     if (!home && facts) {
       const fold = el("details", "grid-details");
       fold.open = !matchMedia("(max-width:900px)").matches;
-      fold.append(el("summary", "", t("머신 상세 수치", "Car details")));
+      fold.append(el("summary", "", t("차 상세 수치", "Car details")));
       facts.before(fold);
       fold.append(facts);
     }
@@ -1058,7 +1058,7 @@ export function gridClient() {
             "fine",
             t(
               result.weather
-                ? "링크에 서킷, 머신과 직접 설정한 날씨가 저장됩니다."
+                ? "링크에 서킷, 차와 직접 설정한 날씨가 저장됩니다."
                 : "실시간 예보는 링크에 저장되지 않습니다.",
               result.weather
                 ? "Links include the circuit, cars and manual weather."
@@ -1106,7 +1106,7 @@ export function gridClient() {
             "p",
             "fine",
             t(
-              "첫 머신의 현재 조건과 일치하는 실측 비교값이 없습니다.",
+              "첫 번째 차의 현재 조건과 일치하는 실측 비교값이 없습니다.",
               "No matching recorded reference for the first car under these conditions.",
             ),
           ),
@@ -1114,7 +1114,7 @@ export function gridClient() {
       actions.before(notes);
     }
     if (rows.length < 2) {
-      if (takeaway) takeaway.textContent = t("이 조건에서 두 머신을 비교할 수 없습니다.", "Comparison unavailable under these conditions.");
+      if (takeaway) takeaway.textContent = t("이 조건에서 두 차를 비교할 수 없습니다.", "Comparison unavailable under these conditions.");
       return;
     }
     const board = el("section", "grid-score"),
@@ -1141,7 +1141,7 @@ export function gridClient() {
     const lead =
       gap < 0.0005
         ? t(
-            "두 머신의 기록이 0.001초 이내입니다.",
+            "두 차의 기록이 0.001초 이내입니다.",
             "The top two are within 0.001 s.",
           )
         : t(
@@ -1229,7 +1229,7 @@ export function gridClient() {
         detail.append(el("p","",rows[i].car+t(" · 실측 "," · Recorded ")+fmt(lap)+t(" · 모델 "," · Model ")+fmt(rows[i].lap)+" ("+(gap>0?"+":"")+gap.toFixed(3)+" s)"));
       });
       detail.append(el("p","fine",refs.some(Boolean)
-        ? t("같은 시즌과 서킷의 F1 예선 폴 또는 WEC 최고 랩이 있는 머신만 표시합니다. 모델 보정에 쓰인 기록이 포함돼 있어 차이를 예측 정확도로 해석할 수 없습니다.","Only cars with a matching F1 pole or WEC best lap are shown. Some laps informed calibration, so gaps do not measure predictive accuracy.")
+        ? t("같은 시즌과 서킷의 F1 예선 폴 또는 WEC 최고 랩이 있는 차만 표시합니다. 모델 보정에 쓰인 기록이 포함돼 있어 차이를 예측 정확도로 해석할 수 없습니다.","Only cars with a matching F1 pole or WEC best lap are shown. Some laps informed calibration, so gaps do not measure predictive accuracy.")
         : t("이 조합에 해당하는 실측 기록이 없습니다.","No matching recorded laps for this pairing.")));
       notes.append(detail);
       $(".grid-duel").after(notes);

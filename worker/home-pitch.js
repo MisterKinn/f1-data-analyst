@@ -48,7 +48,7 @@ export function homeMethods(lang = 'ko') {
 export function homeHero(lang = 'ko') {
  const t = (ko, en) => (lang === 'en' ? en : ko);
  return `<section class="hero kb-hero" data-no-translate><h1>${t('그럴듯한 답 말고,', 'Not a plausible answer.')}<br><em>${t('계산된 답.', 'A calculated one.')}</em></h1>
-<p class="lead">${esc(t('“2027년 F1 머신은 몬자를 몇 초에 돌까?” 챗봇은 그럴듯한 숫자를 내놓습니다. 꽁보다는 실제 예선 랩으로 보정한 물리 모델로 직접 계산하고, FIA 문서와 공식 타이밍을 근거로 보여 줍니다.', '“How fast would a 2027 F1 car lap Monza?” A chatbot gives you a plausible number. Kongboda calculates it with a physics model calibrated on real qualifying laps, and shows the FIA documents and official timing behind it.'))}</p>
+<p class="lead">${esc(t('“2027년 F1 차는 몬자를 몇 초에 돌까?” 챗봇은 그럴듯한 숫자를 내놓습니다. 꽁보다는 실제 예선 랩으로 보정한 물리 모델로 직접 계산하고, FIA 문서와 공식 타이밍을 근거로 보여 줍니다.', '“How fast would a 2027 F1 car lap Monza?” A chatbot gives you a plausible number. Kongboda calculates it with a physics model calibrated on real qualifying laps, and shows the FIA documents and official timing behind it.'))}</p>
 <div class="hero-actions"><a class="button primary" href="/simulation?track=monza&amp;car=2027">${t('몬자 2027 랩 계산해 보기', 'Calculate a 2027 Monza lap')}</a><a class="button" href="/ai">${t('내 AI에 꽁보다 연결하기', 'Connect Kongboda to your AI')}</a></div></section>`;
 }
 

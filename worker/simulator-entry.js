@@ -11,8 +11,8 @@ if (!Object.hasOwn(translations, '시뮬레이터')) translations['시뮬레이�
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const QUESTIONS = [
- { track: 'monza', car: '2027', ko: '2027년 F1 머신은 몬자에서 몇 초에 돌까?', en: 'How fast would a 2027 F1 car lap Monza?' },
- { track: 'las-vegas', car: '2026', ko: '라스베이거스 폴 랩, 2026년 머신으로 계산하면?', en: 'Las Vegas pole lap with a 2026 car?' },
+ { track: 'monza', car: '2027', ko: '2027년 F1 차는 몬자에서 몇 초에 돌까?', en: 'How fast would a 2027 F1 car lap Monza?' },
+ { track: 'las-vegas', car: '2026', ko: '라스베이거스 폴 랩, 2026년 차로 계산하면?', en: 'Las Vegas pole lap with a 2026 car?' },
  { track: 'spa-francorchamps', car: 'wec-lmh', ko: 'WEC 하이퍼카는 스파를 얼마에 돌까?', en: 'How fast is a WEC Hypercar at Spa?' }
 ];
 

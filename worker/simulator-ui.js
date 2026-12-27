@@ -230,7 +230,7 @@ export function simulatorUiClient(CORNER_NAMES) {
  const safeVal = fn => { try { return fn(); } catch (e) { return null; } };
  function presets() {
   const compare = q('compare'), car = q('car'); if (!compare || !car || $('.kb-presets')) return;
-  const wanted = [['2027', t('2027 머신과 비교', 'Compare with 2027')], ['base2019', t('2019년 머신과 비교', 'Compare with 2019')], ['wec-lmh', t('WEC 하이퍼카와 비교', 'Compare with a WEC Hypercar')]];
+  const wanted = [['2027', t('2027년 차와 비교', 'Compare with 2027')], ['base2019', t('2019년 차와 비교', 'Compare with 2019')], ['wec-lmh', t('WEC 하이퍼카와 비교', 'Compare with a WEC Hypercar')]];
   const row = el('div', 'kb-presets'); row.setAttribute('data-no-translate', '');
   const sync = () => row.querySelectorAll('button').forEach(b => { b.hidden = b.dataset.v === car.value; b.setAttribute('aria-pressed', String(compare.value === b.dataset.v && $('main').classList.contains('kb-cmp-view'))); });
   for (const [v, label] of wanted) { if (![...compare.options].some(o => o.value === v)) continue; const b = el('button', '', label); b.type = 'button'; b.dataset.v = v; b.addEventListener('click', () => { compare.value = v; if (showTab) showTab('compare'); compare.dispatchEvent(new Event('change', { bubbles: true })); sync(); }); row.append(b); }
@@ -283,7 +283,7 @@ export function simulatorUiClient(CORNER_NAMES) {
   if(!home&&form){
    hero.querySelector('h1').textContent='LapSim';
    label.setAttribute('data-no-translate','');
-   label.textContent=t('서킷 · 머신 · 주행 조건 변경','Circuit · cars · driving conditions');
+   label.textContent=t('서킷 · 차 · 주행 조건 변경','Circuit · cars · driving conditions');
    controls.open=!matchMedia('(max-width:900px)').matches;
    form.before(controls);controls.append(label,form);
   }

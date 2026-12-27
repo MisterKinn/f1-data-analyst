@@ -150,7 +150,7 @@ export function garagePage(query, lang) {
     t = (k, e) => (en ? e : k);
   const { input, vs, third, rounds, totals, changes, split, times, x, y } =
     garageRun(query);
-  const names = [t("내 머신", "Custom"), rivals[vs], rivals[third]];
+  const names = [t("내 차", "Custom"), rivals[vs], rivals[third]];
   const fmt = (ms) =>
     Math.floor(ms / 60000) +
     ":" +
@@ -201,17 +201,17 @@ export function garagePage(query, lang) {
        `<div style="color:${i ? "#ff996b" : "#58e4c0"}"><small>${i ? "○" : "●"} ${n}</small><div class="clock">${data.laps[i]}</div></div>`,
    )
    .join("")}<button id="expand">${t("전체 화면", "Fullscreen")}</button></div>
- <canvas aria-label="${t("구간별로 더 빠른 머신의 색을 표시한 서킷", "Track coloured by faster car per segment")}"></canvas>
+ <canvas aria-label="${t("구간별로 더 빠른 차의 색을 표시한 서킷", "Track coloured by faster car per segment")}"></canvas>
  <div class="timing"><strong id="leader"></strong><small id="elapsed"></small></div>
  <input id="seek" type="range" min="0" max="10000" value="0" aria-label="${t("재생 위치", "Seek")}">
  <div class="timing"><div class="row"><button class="hot" id="play">${t("고스트 재생", "Play ghosts")}</button><button id="reset">↺ ${t("처음", "Reset")}</button>
  <select id="rate" aria-label="${t("배속", "Speed")}">${[1, 2, 4, 8].map((n) => `<option value="${n}" ${n === 4 ? "selected" : ""}>${n}×</option>`).join("")}</select></div>
  <button id="story">${t("스토리 저장", "Save story")} ↓ PNG</button></div>
- <div class="note">${t("각 구간에서 빠른 머신의 색이 표시됩니다. 회색은 차이가 0.001초 미만인 구간입니다.", "Each segment shows the quicker car. Grey means less than 0.001 s apart.")}</div></div>
+ <div class="note">${t("각 구간에서 빠른 차의 색이 표시됩니다. 회색은 차이가 0.001초 미만인 구간입니다.", "Each segment shows the quicker car. Grey means less than 0.001 s apart.")}</div></div>
  <form action="/garage" method="get">
  ${circuit(0, t("고스트 레이스 · 1라운드", "Ghost race · Round 1"))}
  <div class="pair">${[vs, third].map((v, i) => select(i ? "third" : "vs", i ? t("시즌 참가 차량", "Season entry") : t("고스트 상대", "Ghost rival"), Object.keys(rivals), (id) => rivals[id], v)).join("")}</div>
- <strong>${t("내 머신 설계", "Build your car")} · F1 2025</strong>
+ <strong>${t("내 차 설계", "Build your car")} · F1 2025</strong>
  <div class="pair">${fields.map(([key, k, e, unit, min, max]) => `<label>${t(k, e)} · ${unit}<input name="${key}" type="number" min="${min}" max="${max}" step="${min < 10 ? 0.01 : 1}" value="${input[key]}" required></label>`).join("")}</div>
  <div class="pair">${circuit(1, "2R")}${circuit(2, "3R")}</div>
  <button class="hot" type="submit">${t("설계 적용하고 3경기 계산", "Apply and race 3 rounds")}</button>
@@ -219,10 +219,10 @@ export function garagePage(query, lang) {
  </form></div>
  <div class="pair analysis"><div><h2>${t("어디서 앞섰을까요?", "Where did you gain?")}</h2>
  ${[t("직선", "Straights"), t("고속 코너", "Fast corners"), t("저속 코너", "Slow corners"), t("한 랩 합계", "Full lap")].map((s, i) => entry(s, split[i] ?? split.reduce((a, b) => a + b))).join("")}
- <p class="note">${t("내 머신 − 고스트. 음수이면 내 머신이 빠릅니다. 반경 1km 초과는 직선, 나머지는 상대 속도 180km/h 기준으로 구분합니다.", "Custom minus rival. Negative is quicker. Straights have radius over 1 km. Fast corners start at 180 km/h for the rival.")}</p></div>
+ <p class="note">${t("내 차 − 고스트. 음수이면 내 차가 빠릅니다. 반경 1km 초과는 직선, 나머지는 상대 속도 180km/h 기준으로 구분합니다.", "Custom minus rival. Negative is quicker. Straights have radius over 1 km. Fast corners start at 180 km/h for the rival.")}</p></div>
  <div><h2>${t("한 가지만 바꾸면?", "Change one thing")}</h2>
  ${changes.map(({ delta: d, gap }, i) => entry(t(fields[i][1], fields[i][2]) + " " + (d > 0 ? "+" : "") + d + " " + fields[i][3], gap)).join("")}
- <p class="note">${t("1라운드에서 내 머신의 제원을 하나씩 바꿨을 때의 랩타임 변화입니다. 음수는 단축입니다.", "Lap time change for each independent adjustment in round 1. Negative saves time.")}</p></div></div>
+ <p class="note">${t("1라운드에서 내 차의 제원을 하나씩 바꿨을 때의 랩타임 변화입니다. 음수는 단축입니다.", "Lap time change for each independent adjustment in round 1. Negative saves time.")}</p></div></div>
  <h2>${t("가상 챔피언십", "Virtual championship")}</h2>
  <p>${t("종합 1위", "Leading")} · ${names.filter((_, i) => totals[i] === Math.max(...totals)).join(" / ")} · ${pts(Math.max(...totals))} pts</p>
  <div class="scroll"><table><thead><tr><th>${t("서킷", "Circuit")}</th>${names.map((n) => `<th>${n}</th>`).join("")}</tr></thead>
