@@ -23,6 +23,7 @@ import {lapsimCompoundGap} from './lapsim/compound-gap-data.js';
 import {wetGapPage} from './lapsim/wet-gap.js';
 import {climateFor} from './lapsim/climate.js';
 import {lapsimWecTyres} from './lapsim/wec-tyres-data.js';
+import {stintEditor} from './strategy.js';
 import {raceLaps, strategies} from './lapsim/race-pace.js';
 import {evolutionCoeffs, evolutionDelta, evolutionCurve} from './lapsim/evolution.js';
 import {EVOLUTION_WARMUP_MEASURED} from './lapsim/evolution-warmup-data.js';
@@ -71,7 +72,7 @@ const T = {
   ko: {
     title: '랩 시뮬레이터', h1: '2026–2028 F1 머신으로 한 바퀴를 계산합니다',
     lead: '실제 예선 랩으로 보정한 물리 모델이 지금의 트랙 형상, 예선 날씨, FIA가 공지한 서킷 변경 사항을 반영해 랩타임과 속도를 계산합니다.',
-    track: '트랙', series: '시리즈', car: '규정 · 클래스', model: '차종', spec: '대회별 스펙', evoNone: '이 차는 Evo 데이터가 없습니다', eventFor: '이 차의 대회: {n} ({a} – {b}) · 세션 날씨: {y} 시즌', compare: '비교', soonShort: '준비 중',
+    track: '트랙', series: '시리즈', car: '규정 · 클래스', carModel: '차종', spec: '대회별 스펙', evoNone: '이 차는 Evo 데이터가 없습니다', eventFor: '이 차의 대회: {n} ({a} – {b}) · 세션 날씨: {y} 시즌', compare: '비교', soonShort: '준비 중',
     seriesNames: {f1: 'F1', wec: 'Hypercar/GTP', fe: '포뮬러 E', gt3: 'GT3 (차종별)'}, mkFastest: 'BoP 최속 예상 · 모델', mkSrc: {estimate: '2026 BoP 추정', virtual: '가상 BoP', official: '공식 BoP'}, mkFun: '이 대회 불참 · 재미용', none: '없음', conditions: '조건', sm: 'SM 존', smOpt: {normal: '기본', alt: 'Alt (로우그립)', off: '끔'}, ot: '오버테이크', drs: 'DRS', onOff: ['켬', '끔'], real: '실제 예선 조건', manual: '직접 설정',
     lap: '계산된 랩타임', vsPole: '실제 폴', realLap: '실제 랩', wecBest: '실제 최고 랩', raceBest: '실제 레이스 최고 랩', errRange: '오차 범위(1σ)', fwdLog: '세션 전에 기록한 예측의 오차', fwdN: '개 대회', fwdNone: '아직 기록 없음', fwdWait: '개 대회 결과 대기', conf: {medium: '신뢰도 보통', low: '신뢰도 낮음', 'very-low': '신뢰도 매우 낮음', 'not-fitted': '실측 보정 전'},
     soon: '준비 중: 기타 GT3(IMSA GTD·DTM·SP9), 포뮬러 E Gen4. 같은 보정 규칙을 쓰며 데이터 연결 후 추가됩니다.', sector: '섹터', vmax: '최고 속도', vmin: '최저 속도', energy: '배치 에너지', clip: '배치 상한 속도', clipFp: '클리핑 (FP 기반 측정)', clipFpV: '가장 긴 직선: 풀스로틀 후 {d} m ({p}% 클리핑, {s}) · 모델 {m}', clipNo: '클리핑 없음', clipLow: ' · 예선은 Low Grip/Overtake 해제 상태(이 지도는 일반 그립 FP)',
@@ -98,14 +99,14 @@ const T = {
     tyreEvent: '타이어: {y} 이 대회 공급 컴파운드', tyreSeason: '타이어: 이 서킷 대회 기록 없음, 시즌 전체 컴파운드',
     evoWet: '건조 랩 대비 차이', evoWetSrc: 'TracingInsights 2018–26 실측, 검증 오차 {a}%p (2026: {b}%p)', evoWetConst: '전 시즌 평균 상수', evoWetPast: '{y} {e} GP {s} 실측 ({n}대·{l}랩, 재현)', evoWetFlat: '웻 타이어는 실측 차이만 씁니다 (진화 곡선을 더하면 오차가 커져 기각)', evoWetNone: '측정값 없음: 젖음 공식과 가정한 타이어 손실',
     evoComp: '컴파운드 차이 (소프트 대비)', evoCompReal: '{y} 실측: 같은 드라이버 저연료 랩, 트랙 진화 제외', evoCompModel: 'C단계 모델 예측, 검증 오차 ±{e}%', evoCompNone: '실측 없음, 랩 그대로',
-    evoEnd: '세션 시각', evoGain: '고무 효과 (끝까지)', evoTau: '포화 시간', evoWet: '시작 노면 젖음', evoDry: '건조 시간', evoWarm: '워밍업 랩',
+    evoEnd: '세션 시각', evoGain: '고무 효과 (끝까지)', evoTau: '포화 시간', wetStart: '시작 노면 젖음', evoDry: '건조 시간', evoWarm: '워밍업 랩',
     evoCurve: '실측 곡선 사용', evoLast: '이 시각의 예상 랩', evoChange: '세션 시작 대비', evoBasis: {track: '이 트랙 실측 곡선', series: '시리즈 평균 (보정)', default: '미보정 기본값'},
     evoErr: '홀드아웃 오차 (트랙 제외)', qs: {h: '구간', win: '시간 (분)', model: '모델 최고 랩', real: '실제 최고 랩', test: 'Q1·Q2 예측 검증 (대회 하나씩 빼고, {n}개 예선): Q1 {a}% · Q2 {b}% 오차. Q3 = 폴 (실측 재현)', none: '이 트랙 실제 구간 기록 없음 (보통 시간표 18·15·12분 사용)', repro: '이미 열린 {y} 예선: 구간 최고 랩을 실측으로 재현합니다. 보정 전 모델: {raw}'}, secFix: '섹터 보정 (실제 폴 기준)', evoBasisH: '근거', evoChart: '세션 시각별 예상 랩타임', min: '분',
   },
   en: {
     title: 'Lap simulator', h1: 'Simulate a lap in a 2026–2028 F1 car',
     lead: 'A physics model calibrated on real qualifying laps works out lap time and speed on today’s track layout, with qualifying weather and the circuit changes the FIA has announced.',
-    track: 'Track', series: 'Series', car: 'Rules · class', model: 'Car model', spec: 'Series spec', evoNone: 'No Evo data for this car', eventFor: 'Event for this car: {n} ({a} – {b}) · session weather: {y} season', compare: 'Compare', soonShort: 'coming soon',
+    track: 'Track', series: 'Series', car: 'Rules · class', carModel: 'Car model', spec: 'Series spec', evoNone: 'No Evo data for this car', eventFor: 'Event for this car: {n} ({a} – {b}) · session weather: {y} season', compare: 'Compare', soonShort: 'coming soon',
     seriesNames: {f1: 'F1', wec: 'Hypercar/GTP', fe: 'Formula E', gt3: 'GT3 (by car model)'}, mkFastest: 'BoP fastest (expected) · model', mkSrc: {estimate: '2026 BoP estimate', virtual: 'virtual BoP', official: 'published BoP'}, mkFun: 'not entered here · for fun', none: 'None', conditions: 'Conditions', sm: 'SM zones', smOpt: {normal: 'Normal', alt: 'Alt (low grip)', off: 'Off'}, ot: 'Overtake', drs: 'DRS', onOff: ['On', 'Off'], real: 'Real qualifying conditions', manual: 'Set my own',
     lap: 'Simulated lap time', vsPole: 'Real pole', realLap: 'Real lap', wecBest: 'Real best lap', raceBest: 'Real fastest race lap', errRange: 'Error range (1σ)', fwdLog: 'Error of predictions stored before the session', fwdN: 'events', fwdNone: 'not logged yet', fwdWait: 'events waiting for results', conf: {medium: 'medium confidence', low: 'low confidence', 'very-low': 'very low confidence', 'not-fitted': 'not fitted to real laps'},
     soon: 'Formula E: Gen2, Gen3 and Gen3 Evo are learned from Al Kamel laps; Gen4 is a prior from the 2026-27 regulations until its first laps.', sector: 'Sector', vmax: 'Top speed', vmin: 'Lowest speed', energy: 'Energy deployed', clip: 'Deploy cut-off', clipFp: 'Clipping (measured from practice)', clipFpV: 'longest straight: {d} m after full throttle ({p}% of runs, {s}) · model {m}', clipNo: 'no clip', clipLow: ' · qualifying ran in Low Grip / Overtake off (this map is normal-grip practice)',
@@ -132,7 +133,7 @@ const T = {
     tyreEvent: 'Tyres: compounds supplied at this event in {y}', tyreSeason: 'Tyres: no event here, whole-season range',
     evoWet: 'Gap to dry lap', evoWetSrc: 'measured gap to dry pace, TracingInsights 2018–26, held-out error {a} pp (2026: {b} pp)', evoWetConst: 'all-season constant', evoWetPast: 'measured {y} {e} GP {s} ({n} cars, {l} laps, replayed)', evoWetFlat: 'Wet tyres use the measured gap only (adding the evolution curve raised the error, rejected)', evoWetNone: 'not measured: wetness formula with assumed tyre penalties',
     evoComp: 'Compound gap (vs soft)', evoCompReal: 'measured {y}: same driver, low fuel, track evolution removed', evoCompModel: 'C-step model, test error ±{e}%', evoCompNone: 'not measured, lap unchanged',
-    evoEnd: 'Session minute', evoGain: 'Rubber effect (full)', evoTau: 'Time to saturate', evoWet: 'Wetness at start', evoDry: 'Drying time', evoWarm: 'Warm-up laps',
+    evoEnd: 'Session minute', evoGain: 'Rubber effect (full)', evoTau: 'Time to saturate', wetStart: 'Wetness at start', evoDry: 'Drying time', evoWarm: 'Warm-up laps',
     evoCurve: 'Use measured curve', evoLast: 'Expected lap at this minute', evoChange: 'vs session start', evoBasis: {track: 'measured curve, this track', series: 'series average (fitted)', default: 'uncalibrated default'},
     evoErr: 'Holdout error (track left out)', qs: {h: 'Segment', win: 'Window (min)', model: 'Model best lap', real: 'Real best lap', test: 'Q1/Q2 check (each event left out, {n} qualifyings): Q1 {a}% · Q2 {b}% error. Q3 = pole (reproduced)', none: 'No real segment times for this track (usual 18/15/12-minute schedule used)', repro: 'Qualifying already run ({y}): segment bests reproduce the real ones. Model before correction: {raw}'}, secFix: 'Sector correction (real pole)', evoBasisH: 'Basis', evoChart: 'Expected lap time over the session', min: 'min',
   },
@@ -317,6 +318,31 @@ function storedPaint(v, data) {
   return {...v, mapSvg: renderMap(m, lane, Object.assign({}, o, rn ? {renumber: rn} : {}, {rot: data.mapRot0 || 0}))};
 }
 // --- Page ---
+const fitCache = new Map();
+export function circuitFit(car, vs, start=0) {
+  const ids = trackOrder(lapsimTracks), rows = [];
+  if (!Number.isInteger(start) || start < 0 || start >= ids.length || start % 10) return null;
+  const catalog = carsFor('monza','en');
+  if (!Object.hasOwn(catalog,car) || !Object.hasOwn(catalog,vs) || car === vs) return null;
+  const key = car + '/' + vs + '/' + start;
+  if (fitCache.has(key)) return fitCache.get(key);
+  // Compare the two car specs on the same surface, without session-specific lap corrections.
+  const env = K.conditionsFromWeather({pressureHpa:1013,airTempC:25,trackTempC:35,humidityPct:50,windSpeed:0,windFromDeg:0});
+  for (const track of ids.slice(start,start+10)) {
+    const cars = carsFor(track,'en');
+    if (!cars[car] || !cars[vs]) continue;
+    const d = K.trackFromData(lapsimTracks[track]);
+    const [lap,other] = [car,vs].map(k => K.simulateLap(d,cars[k].car,env).lapTime);
+    if (![lap,other].every(x => Number.isFinite(x) && x > 0)) continue;
+    const straight = d.kappa.filter(x => Math.abs(x) < 1/1000).length / d.kappa.length;
+    rows.push({track,lap,other,straight,gain:100*(other-lap)/other});
+  }
+  const result = {total:ids.length,rows};
+  if (fitCache.size >= 120) fitCache.delete(fitCache.keys().next().value);
+  fitCache.set(key,result);
+  return result;
+}
+
 export function simulationPage(query = {}, lang = 'ko', liveEnergy = null, firstView = null) {
   lang = lang === 'en' ? 'en' : 'ko';
   const t = T[lang], ids = trackOrder(lapsimTracks);
@@ -386,7 +412,7 @@ export function simulationPage(query = {}, lang = 'ko', liveEnergy = null, first
 <form class="ls-controls" method="get" action="/simulation">
  <label>${esc(t.track)}<select name="track" data-no-translate onchange="window.kbLapsimGo?kbLapsimGo(this.form):this.form.submit()">${options}</select></label>
  <label>${esc(t.series)}<select data-ls="series">${seriesOpts}</select></label><template data-ls="hyperOpts">${hyperOpts}</template>
- <label data-ls="carWrap"${curSeries === 'gt3' || curMenu === 'hyper' ? '' : ' hidden'}>${esc(t.model)}<select name="car" data-ls="car">${curSeries === 'gt3' ? carOpts(baseId, curSeries, true) : curMenu === 'hyper' ? hyperOpts : `<option value="${baseId}" selected>${esc(cars[baseId].label)}</option>`}</select></label>
+ <label data-ls="carWrap"${curSeries === 'gt3' || curMenu === 'hyper' ? '' : ' hidden'}>${esc(t.carModel)}<select name="car" data-ls="car">${curSeries === 'gt3' ? carOpts(baseId, curSeries, true) : curMenu === 'hyper' ? hyperOpts : `<option value="${baseId}" selected>${esc(cars[baseId].label)}</option>`}</select></label>
  <label data-ls="specWrap"${fl ? '' : ' hidden'}>${esc(t.spec)}<select data-ls="spec">${fl ? specOpts(fam[cars[carId].base], cars[carId].cls) : ''}</select></label>
  <label class="ls-check"><input type="checkbox" name="evo" value="1" data-ls="evo"${fl ? (fl.length > 1 ? (carId === fl.at(-1) ? ' checked' : '') : ' disabled') : evoOf[baseId] ? (carId !== baseId ? ' checked' : '') : ' disabled'}><span data-no-translate>Evo</span><small data-no-translate data-ls="evoHint">${esc(evoOf[baseId] ? '' : t.evoNone)}</small></label>
  <label class="ls-cmp-only">${esc(UI[lang].cmp1)}<select data-ls="compare"><option value="">${esc(t.none)}</option>${cmpOpts}</select></label>
@@ -420,7 +446,7 @@ export function simulationPage(query = {}, lang = 'ko', liveEnergy = null, first
  <div class="ls-controls ls-evo-sel"><label>${esc(t.evoType)}<select data-evo="type">${['qualifying', 'practice'].map(k => `<option value="${k}">${esc(t.evoTypes[k])}</option>`).join('')}</select></label>
  <label>${esc(t.evoTyre)}<select data-evo="tyre" data-ls="tyre">${view.tyreHtml}</select></label>
  <label class="ls-check"><input type="checkbox" data-evo="useCurve" checked> ${esc(t.evoCurve)}</label></div>
- <div class="ls-sliders">${evoSlider('end', t.evoEnd, 0, 120, 1, t.min)}${evoSlider('gainPct', t.evoGain, 0, 3, 0.05, '%')}${evoSlider('tauMin', t.evoTau, 5, 150, 1, t.min)}${evoSlider('wetStart', t.evoWet, 0, 1, 0.05, '')}${evoSlider('dryMin', t.evoDry, 0, 90, 1, t.min)}${evoSlider('warmupLaps', t.evoWarm, 0, 4, 1, '')}</div>
+ <div class="ls-sliders">${evoSlider('end', t.evoEnd, 0, 120, 1, t.min)}${evoSlider('gainPct', t.evoGain, 0, 3, 0.05, '%')}${evoSlider('tauMin', t.evoTau, 5, 150, 1, t.min)}${evoSlider('wetStart', t.wetStart, 0, 1, 0.05, '')}${evoSlider('dryMin', t.evoDry, 0, 90, 1, t.min)}${evoSlider('warmupLaps', t.evoWarm, 0, 4, 1, '')}</div>
  <dl class="ls-facts" data-ls="evoFacts">${view.evoFacts}</dl>
  <div class="ls-scroll" data-ls="evoChart">${view.evoSvg}</div><div data-ls="qsplit">${view.qsHtml}</div>
 </section>
@@ -763,11 +789,21 @@ const RT = {
   en: {h: 'Race pace prediction', lead: 'How lap time changes as fuel burns, tyres wear and cars stop, fitted to real race laps.', strat: 'Strategy', time: 'Race time', gap: 'Gap', laps: 'laps', pole: 'Pole used', refTop: 'Reference lap (mean of the best {n} in qualifying)', basis: {pred: '2026 prediction', real: '2026 real'}, test: 'Race-pace error predicted from earlier seasons only', season: 'Season', now: 'Prediction/latest', repro: 'Races already run, reproduction error (largest, all seasons)', chart: 'Expected lap times, best strategy', c: {S: 'Soft', M: 'Medium', H: 'Hard'},
     ph: {h: 'Out-lap, in-lap and safety car', src: 'Measured median (TracingInsights 2022–26, dry green; lap = ratio × reference lap)', row: 'Phase', time: 'Time', basis: 'Basis', qOut: 'Qualifying out-lap (pit exit to line)', qCool: 'Qualifying cool-down lap', sc: 'Safety-car lap', vsc: 'VSC lap', exit: 'Race out-lap: pit exit to line', entry: 'Race in-lap: line to pit entry', stat: 'Stationary time', ratio: 'ratio {r} (n={n}, {y})', meas: 'measured (n={n})'}},
 };
-function racePanel(id, lang, raceYear) {
+export function strategyPage(q, lang='ko') {
+  const ids=Object.keys(lapsimRace.tracks).filter(k=>lapsimRace.tracks[k]?.laps>=16 || Object.values(lapsimRace.races?.[k]||{}).some(x=>x.laps>=16));
+  const id=ids.includes(q.track)?q.track:ids.includes('monza')?'monza':ids[0];
+  const seasons=Object.keys(lapsimRace.races?.[id]||{}).sort();
+  const race=seasons.find(y=>y===q.race);
+  const label={french:['프랑스','French GP'],russian:['러시아','Russian GP'],'70th-anniversary':['70주년 GP','70th Anniversary GP'],eifel:['아이펠','Eifel GP'],portuguese:['포르투갈','Portuguese GP'],styrian:['슈타이어마르크','Styrian GP'],tuscan:['토스카나','Tuscan GP']};
+  const render=y=>racePanel(id,lang,y,{...q,track:id,race:y});
+  const panel=render(race)||render(seasons.at(-1));
+  return '<section data-no-translate><h1>StrategySim</h1><form action="/strategy"><label>F1 · '+(lang==='en'?'Circuit':'서킷')+'<select name="track" onchange="this.form.submit()">'+ids.map(k=>'<option value="'+k+'" '+(id===k?'selected':'')+'>'+esc(label[k]?.[lang==='en'?1:0]||trackName(k,lang))+'</option>').join('')+'</select></label></form></section>'+(panel||'<p>'+ (lang==='en'?'No reference lap available.':'기준 랩을 확인할 수 없습니다.')+'</p>');
+}
+function racePanel(id, lang, raceYear, editor) {
   // a past race (any season) is shown from its own fit, so it reproduces that race
-  const past = lapsimRace?.races?.[id] || {}, own = past[raceYear], s26 = lapsimCalibration?.seasons?.[2026];
+  const past = lapsimRace?.races?.[id] || {}, own = Object.hasOwn(past,raceYear)?past[raceYear]:null, s26 = lapsimCalibration?.seasons?.[2026];
   const tr = own ? {...lapsimRace.tracks[id], ...own, reproduced: true} : lapsimRace?.tracks?.[id];
-  if (!tr || !tr.laps) return '';
+  if (!tr || !(tr.laps>=16)) return '';
   const predicted = s26?.predictions?.[id]?.lap, real = s26?.tracks?.[id]?.position === 1 ? s26.tracks[id].realLap : null;
   // a race already run uses the pole its own fit was made with, so it reproduces that race
   const pole = (tr.reproduced && Number.isFinite(tr.pole) ? tr.pole : null) ?? real ?? predicted ?? s26?.tracks?.[id]?.realLap;
@@ -787,9 +823,11 @@ function racePanel(id, lang, raceYear) {
   const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t.chart)}" class="ls-race"><polyline points="${line}" fill="none" stroke="currentColor" stroke-width="2"/><text x="30" y="${H - 4}" font-size="11" fill="currentColor">1</text><text x="${W - 10}" y="${H - 4}" font-size="11" text-anchor="end" fill="currentColor">${n}</text><text x="2" y="14" font-size="11" fill="currentColor">${fmtLap(hi)}</text><text x="2" y="${H - 20}" font-size="11" fill="currentColor">${fmtLap(lo)}</text></svg>`;
   const test = (lapsimRace.test?.rmsPct != null ? `<p class="fine">${esc(t.test)}: <span data-no-translate>${lapsimRace.test.rmsPct.toFixed(2)}% (${lapsimRace.test.races})</span></p>` : '')
     + (tr.reproduced && lapsimRace.reproduction?.maxPct != null ? `<p class="fine">${esc(t.repro)}: <span data-no-translate>${lapsimRace.reproduction.maxPct.toFixed(3)}%</span></p>` : '');
-  const years = Object.keys(past).sort(), link = (y, label) => `<a class="pill${(y || null) === (own ? raceYear : null) ? ' active' : ''}" href="/simulation?track=${encodeURIComponent(id)}${y ? '&race=' + y : ''}">${esc(label)}</a>`;
+  const years = Object.keys(past).filter(y=>past[y].laps>=16).sort(), link = (y, label) => `<a class="pill${(y || null) === (own ? raceYear : null) ? ' active' : ''}" href="/strategy?track=${encodeURIComponent(id)}${y ? '&race=' + y : ''}">${esc(label)}</a>`;
   const pick = years.length ? `<p class="fine">${esc(t.season)}: ${link(null, t.now)} ${years.map(y => link(y, y)).join(' ')}</p>` : '';
-  return `<section class="panel ls-panel"><h2>${esc(t.h)}</h2><p>${esc(t.lead)}</p>${pick}
+  const intro = editor ? '<p data-no-translate>'+esc(own?raceYear+' · '+(lang==='en'?'Past race model':'과거 경기 재현'):(lang==='en'?'Current model':'시즌 모델'))+'</p>'+stintEditor(editor,lang,tr,pole,best[0],fmtRace,t.c) : '';
+  if (editor?.challenge==='1') return intro;
+  return intro + `<section class="panel ls-panel ls-strategy"><h2>${esc(t.h)}</h2><p>${esc(t.lead)}</p>${pick}
  <p class="fine">${esc(tr.reproduced && lapsimRace.refTop > 1 ? t.refTop.replace('{n}', lapsimRace.refTop) : t.pole)}: <span data-no-translate>${fmtLap(pole)}</span> (${esc(own ? String(raceYear).replace('-2', ' (2)') + ' ' + t.basis.real.replace(/^\d+ /, '') : real || tr.reproduced ? t.basis.real : t.basis.pred)}) · <span data-no-translate>${n}</span> ${esc(t.laps)}</p>
  <div class="output"><table class="ls-table"><thead><tr><th>${esc(t.strat)}</th><th>${esc(t.time)}</th><th>${esc(t.gap)}</th></tr></thead><tbody>${rows}</tbody></table></div>
  <h3>${esc(t.chart)}</h3><div class="ls-scroll">${svg}</div>${test}${phasesTable(id, t.ph, own ? raceYear : null, pole, L)}
@@ -945,7 +983,7 @@ function computeView(K, data, state, R) {
   const raw = run(sel), fixd = corrected(selC, raw);
   const res = Object.assign({}, raw, {lapTime: fixd.lapTime});
   // compared cars (compare tab, owner 2026-11-15): up to two more cars overlaid on the selected one
-  const cmpIds = (state.compareIds || (state.compareId ? [state.compareId] : [])).filter((k, j, a) => k && data.cars[k] && a.indexOf(k) === j).slice(0, 2);
+  const cmpIds = (state.compareIds || (state.compareId ? [state.compareId] : [])).filter((k, j, a) => k && k!==state.carId && data.cars[k] && a.indexOf(k) === j).slice(0, 2);
   const cmpRaws = cmpIds.map(k => run(data.cars[k])), cmpFix = cmpRaws.map((r, j) => corrected(data.cars[cmpIds[j]], r));
   const cmps = cmpRaws.map((r, j) => Object.assign({}, r, {lapTime: cmpFix[j].lapTime}));
   const cmpRaw = cmpRaws[0] || null, cmp = cmps[0] || null;
@@ -1244,7 +1282,7 @@ function computeView(K, data, state, R) {
     const bRepro = z && real && BD.real[sel.year] === real ? {vFrom: z.vFrom, vTo: z.vTo, distM: z.distM, timeS: z.timeS, meanG: z.meanG, pedalKg: z.pedalKg, zones: b.zones.length, brakingTime: b.brakingTime} : null;
     if (bRepro) { const m = {vFrom: 'vFrom', vTo: 'vTo', distM: 'distM', timeS: 'timeS', meanG: 'decelG', pedalKg: 'pedalKg'}; z = {...z}; for (const [a, r] of Object.entries(m)) if (Number.isFinite(rh?.[r])) z[a] = rh[r]; }
     const nZones = bRepro && Number.isFinite(real?.lap?.zones) ? real.lap.zones : b.zones.length, bTime = bRepro && Number.isFinite(real?.lap?.brakingTimeS) ? real.lap.brakingTimeS : b.brakingTime;
-    const rowsH = z ? [[T.vFrom, z.vFrom, rh?.vFrom, 'km/h'], [T.vTo, z.vTo, rh?.vTo, 'km/h'], [T.dist, z.distM, rh?.distM, 'm'], [T.time, z.timeS, rh?.timeS, 's', 2], [T.g, z.meanG, rh?.decelG, 'g', 1], [T.pedal, z.pedalKg, rh?.pedalKg, 'kg'], [T.bar, z.bar, null, 'bar']].map(([l, m, r, u, d]) => '<tr><td>' + l + '</td>' + cell(m, r, u, d) + '</tr>').join('') : '';
+    const rowsH = z ? [[T.vFrom, z.vFrom, rh?.vFrom, 'km/h'], [T.vTo, z.vTo, rh?.vTo, 'km/h'], [T.dist, z.distM, rh?.distM, 'm'], [T.time, z.timeS, rh?.timeS, 's', 2], [T.g, z.meanG, rh?.decelG, 'g', 1], [T.pedal || (data.lang === "en" ? "Pedal force" : "페달 힘"), z.pedalKg, rh?.pedalKg, 'kg'], [T.bar, z.bar, null, 'bar']].map(([l, m, r, u, d]) => '<tr><td>' + l + '</td>' + cell(m, r, u, d) + '</tr>').join('') : '';
     const lapRows = '<tr><td>' + T.zones + '</td>' + cell(nZones, real?.lap?.zones, '') + '</tr><tr><td>' + T.brakeTime + '</td>' + cell(bTime, real?.lap?.brakingTimeS, 's', 1) + '</tr>';
     const E = b.energy, ax = b.regenAxle ? T.axle[b.regenAxle] : T.noRegen;
     brakeHtml = '<p class="fine">' + T.lead + '</p><div class="output"><table class="ls-table"><thead><tr><th>' + (z && real ? T.hardestT.replace('{t}', real.turn) : T.hardest) + '</th><th>' + T.model + '</th><th>' + T.brembo + (real ? ' ' + sel.year : '') + '</th></tr></thead><tbody>' + rowsH + lapRows + '</tbody></table></div>'
@@ -1327,7 +1365,7 @@ function computeView(K, data, state, R) {
   const evoSvg = '<svg class="ls-race" viewBox="0 0 ' + ew + ' ' + eh + '" role="img" aria-label="' + t.evoChart + '">' + qsBands + '<polyline fill="none" stroke="currentColor" stroke-width="2" points="' + curve.points.map(p => ex(p.minute).toFixed(1) + ',' + ey(p.lap).toFixed(1)).join(' ') + '"/>'
     + '<text x="2" y="16" font-size="11" fill="currentColor">' + fmt(hi) + '</text><text x="2" y="' + (eh - 28) + '" font-size="11" fill="currentColor">' + fmt(lo) + '</text>'
     + '<text x="44" y="' + (eh - 6) + '" font-size="11" fill="currentColor">0</text><text x="' + (ew - 12) + '" y="' + (eh - 6) + '" font-size="11" text-anchor="end" fill="currentColor">' + evo.end + ' ' + t.min + '</text></svg>';
-  return {telNeed, compassDeg, cmpRows, mapArgs: [d.map || {x: [], y: []}, res.v, mapOpts], driverOpts, tel, lap: fmt(res.lapTime), poleHtml: poleHtml + raceHtml, factsHtml, airHtml, kindLabel, mapSvg, traceSvg, keyHtml, windHtml, weather: w, evo, evoFacts, evoSvg, qsHtml, socHtml, brakeHtml, tyreHtml};
+  return {splits: cmpRows.length>1 ? allRes.map(({r})=>Array.from(r.v)) : [], chartCorners, telNeed, compassDeg, cmpRows, mapArgs: [d.map || {x: [], y: []}, res.v, mapOpts], driverOpts, tel, lap: fmt(res.lapTime), poleHtml: poleHtml + raceHtml, factsHtml, airHtml, kindLabel, mapSvg, traceSvg, keyHtml, windHtml, weather: w, evo, evoFacts, evoSvg, qsHtml, socHtml, brakeHtml, tyreHtml};
 }
 
 // Browser controller
@@ -1342,11 +1380,15 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
     const doc = new DOMParser().parseFromString(html, 'text/html'), next = doc.querySelector('[data-ls-page]'), cur = document.querySelector('[data-ls-page]'), script = next && next.querySelector('script[src*="/assets/lapsim.js"]');
     if (!next || !cur || !script) throw 0;
     document.dispatchEvent(new CustomEvent('kb-sim-teardown')); if (life) life.abort(); if (W) W.terminate();
-    const y = scrollY; script.remove(); cur.replaceWith(document.importNode(next, true)); document.title = doc.title || document.title; if (push) history.pushState({kbLapsim: 1}, '', url); scrollTo(0, y);
-    const s = document.createElement('script'); s.src = script.src; s.onload = () => { (window.kbSimReinit || []).forEach(f => { try { f(); } catch (e) {} }); const t = document.querySelector('select[name="track"]'); if (t && push) t.focus(); };
+    const y = scrollY; script.remove(); cur.replaceWith(document.importNode(next, true)); document.title = doc.title || document.title; if (push) history.pushState({kbLapsim: 1}, '', url); window.kbResult=null; window.gridFrame=window.gridReset=null; scrollTo(0, y);
+    const s = document.createElement('script'); s.src = script.src; s.onload = () => { (window.kbSimReinit || []).forEach(f => { try { f(); } catch (e) {} }); const t = document.querySelector('select[name="track"]'); if (t && push && t.offsetHeight) t.focus(); };
     document.querySelector('[data-ls-page]').append(s);
   }).catch(() => { location.href = url; });
-  window.kbLapsimGo = form => go(form.action.split('?')[0] + '?' + new URLSearchParams(new FormData(form)), true);
+  window.kbLapsimGo = form => {
+    const p=new URLSearchParams(new FormData(form)); p.set('car',state.carId);p.set('evo','0');
+    for(const key of ['vs','vs2','weather'])if(new URLSearchParams(location.search).has(key))p.set(key,new URLSearchParams(location.search).get(key));
+    go(form.action.split('?')[0]+'?'+p+location.hash,true);
+  };
   if (!window.kbLapsimPop) { window.kbLapsimPop = 1; addEventListener('popstate', () => { if (location.pathname === '/simulation' && window.kbLapsimGo) go(location.href, false); }); }
   const R = {renderMap, renderTrace, evolutionDelta, evolutionCurve, lineTrack, brakeZones, lapChannels, blendLine, blendOff};
   document.querySelectorAll('[data-line-mode]').forEach(b => b.addEventListener('click', () => {
@@ -1418,6 +1460,16 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
   const yearKey = data.conds['2026'] ? '2026' : Object.keys(data.conds)[0];
   const state = {carId: data.carId, compareId: '', mode: 'real', manual: Object.assign({pressureHpa: 1013, airTempC: 25, humidityPct: 50, trackTempC: 35, windSpeed: 0, windFromDeg: 0}, data.conds[yearKey] || {}), active: {}, strength: 1, sm: 'normal', ot: true, drs: true, evo: {type: 'qualifying', tyre: '', useCurve: true, over: {}}};
   const sliders = document.querySelectorAll('[data-cond]');
+  const weatherKeys = ['airTempC','trackTempC','humidityPct','pressureHpa','windSpeed','windFromDeg'];
+  const weather = new URLSearchParams(location.search).get('weather')?.split(',');
+  if (weather?.length === weatherKeys.length && weatherKeys.every((key,i) => {
+    const input = document.querySelector('[data-cond="' + key + '"]');
+    return input && weather[i].trim() && Number(weather[i]) >= Number(input.min) && Number(weather[i]) <= Number(input.max);
+  })) {
+    weatherKeys.forEach((key,i) => { state.manual[key] = Number(weather[i]); });
+    q('mode').value = state.mode = 'manual';
+    q('manual').hidden = false;
+  }
   const syncSliders = () => sliders.forEach(s => { const k = s.dataset.cond, v = state.manual[k]; if (Number.isFinite(v)) s.value = v; const o = document.querySelector('[data-out="' + k + '"]'); if (o) o.textContent = Number(s.value).toFixed(s.step < 1 ? 1 : 0); });
   let pending = false;
   const update = () => {
@@ -1425,6 +1477,13 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
     requestAnimationFrame(() => {
       pending = false;
       // options start at the real qualifying's state when this car's season raced here (Brazil 2026: Alt, OT off), else the defaults
+      if (state.view==='compare'){
+        for(const select of [q('compare'),q('compare2')].filter(Boolean)){
+          if(select.value===state.carId||(select===q('compare2')&&select.value===q('compare').value))select.value='';
+          for(const option of select.options)option.disabled=!!option.value&&(option.value===state.carId||(select===q('compare2')&&option.value===q('compare').value));
+        }
+        state.compareIds=cmpSel();
+      }
       if (state.optCar !== state.carId) { state.optCar = state.carId; Object.assign(state, carStartOptions(data, state.carId));
         if (q('sm')) { q('sm').value = state.sm; q('ot').value = state.ot ? '1' : '0'; q('drs').value = state.drs ? '1' : '0'; } }
       viewOf(state, v => { lastTel = v.tel; lastView = v; loadTel(v.telNeed);
@@ -1435,6 +1494,14 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
       if (q('driver')) { if (q('driver').innerHTML !== v.driverOpts) q('driver').innerHTML = v.driverOpts; q('driverWrap').hidden = !v.driverOpts; }
       q('evoFacts').innerHTML = v.evoFacts; q('evoChart').innerHTML = v.evoSvg; q('qsplit').innerHTML = v.qsHtml; q('tyre').innerHTML = v.tyreHtml;
       lanesUi(); cmpTable(v.cmpRows);
+      const weather = state.mode === 'manual' ? weatherKeys.map(key => state.manual[key]).join(',') : '';
+      window.kbResult={rows:v.cmpRows, speeds:v.splits, corners:v.chartCorners, length:v.tel.len, car:state.carId, rivals:state.compareIds||[], lang:data.lang, weather};
+      const selected=data.cars[state.carId], ref=data.conds[selected.series ? state.carId : String(selected.year)];
+      if (state.mode==='real' && !Object.values(state.active).some(Boolean) && ['calibrated','learned'].includes(selected.kind)) {
+        window.kbResult.reference=(!selected.series && selected.fix && data.driverQuali?.[String(selected.year)]?.[state.driver]?.lap) || ref?.realLap;
+        window.kbResult.corrected=!!selected.fix;
+      }
+      document.dispatchEvent(new Event('kb-results'));
       document.querySelectorAll('[data-evo-out]').forEach(o => { const k = o.dataset.evoOut; o.textContent = v.evo[k]; const i = document.querySelector('input[data-evo="' + k + '"]'); if (i && document.activeElement !== i) i.value = v.evo[k]; });
       }); });
   };
@@ -1572,7 +1639,7 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
   const cmpSel = () => state.view === 'compare' ? [q('compare').value, q('compare2') ? q('compare2').value : ''].filter(Boolean) : [];
   document.addEventListener('kb-sim-view', e => {
     state.view = e.detail === 'compare' ? 'compare' : 'lap';
-    if (state.view === 'compare' && !q('compare').value) { const opts = [...q('compare').options].filter(o => o.value && o.value !== state.carId), same = opts.find(o => (data.cars[o.value].series || 'f1') === (data.cars[state.carId].series || 'f1')); const pick = same || opts[0]; if (pick) q('compare').value = pick.value; }
+    if (state.view === 'compare' && (!q('compare').value||q('compare').value===state.carId)) { const opts = [...q('compare').options].filter(o => o.value && o.value !== state.carId), same = opts.find(o => (data.cars[o.value].series || 'f1') === (data.cars[state.carId].series || 'f1')); const pick = same || opts[0]; if (pick) q('compare').value = pick.value; }
     state.compareIds = cmpSel(); update();
   }, on);
   // one cursor across every telemetry lane, with the value of each channel at that distance (like a team data sheet)
@@ -1641,7 +1708,8 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
     update();
   }));
   syncSliders();
-  if (data.line) update(); // the server drew the least-curvature line; the browser draws this car's own line
+  if(document.querySelector('main.kb-cmp-view')) document.dispatchEvent(new CustomEvent('kb-sim-view',{detail:'compare'}));
+  else update();
 }
 
 // speed job stage 4 (2026-11-18): the same script, loaded by new Worker(), works out the view off the main thread, so a heavy lap

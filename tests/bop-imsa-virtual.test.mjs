@@ -27,7 +27,7 @@ test('virtual BoP: every circuit for every class, error reported on held-out cir
 // owner 2026-11-16: pill tabs like the lap simulator, both panels in one page (no reload), the virtual tab in the real tab's format
 test('real and virtual tabs: both panels in the page, same table format', () => {
   for (const q of [{}, {series: 'wec', class: 'lmgt3'}, {series: 'elms'}, {series: 'imsa'}, {mode: 'virtual'}]) {
-    const h = strip(bopPage(q, 'en')); assert.match(h, /role="tab"[^>]*>Real BoP<[\s\S]*role="tab"[^>]*>Virtual BoP</, JSON.stringify(q)); assert.ok(!/undefined|NaN/.test(h), JSON.stringify(q));
+    const h = strip(bopPage(q, 'en')); assert.match(h, /role="tab"[^>]*>Event BoP · published \/ estimated<[\s\S]*role="tab"[^>]*>Virtual BoP</, JSON.stringify(q)); assert.ok(!/undefined|NaN/.test(h), JSON.stringify(q));
     assert.match(h, /id="bop-panel-real"[\s\S]*id="bop-panel-virtual"/);
   }
   const h = bopPage({mode: 'virtual'}, 'en'), heads = x => (x.match(/<thead><tr>(.*?)<\/tr>/) || [])[1];

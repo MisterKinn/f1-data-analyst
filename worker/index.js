@@ -1,4 +1,5 @@
 import {FEATURES} from './features.js';
+import {circuitFit} from './simulation.js';
 import {calendarRoute} from './calendar-refresh.js';
 import {PREFERENCE_TOOLS} from './personalization.js';
 import {EXTERNAL_MCP_UNAVAILABLE} from './external-mcp.js';
@@ -39,6 +40,11 @@ export default{async fetch(request,env,ctx){
  const rules=await rulesRoutes(request,env);if(rules)return rules;
  const patents=await patentRoutes(request,env);if(patents)return patents;
  if(path==='/api/mcp')return new Response(JSON.stringify({error:EXTERNAL_MCP_UNAVAILABLE}),{status:401,headers:{'content-type':'application/json','cache-control':'no-store'}});
+ if(path==='/api/lapsim/fit' && request.method==='GET'){
+  const p=new URL(request.url).searchParams;
+  const result=circuitFit(p.get('car'),p.get('vs'),Number(p.get('start')));
+  return Response.json(result || {error:'Invalid pair'}, {status:result?200:400,headers:{'cache-control':result?'public, max-age=300, s-maxage=3600':'no-store'}});
+ }
  const calendar=await calendarRoute(request,env,ctx);if(calendar)return calendar;
  const standings=await standingsRoute(request,env,ctx);if(standings)return standings;
  const raceResults=await raceResultsRoute(request,env);if(raceResults)return raceResults;

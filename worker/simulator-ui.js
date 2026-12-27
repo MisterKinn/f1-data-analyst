@@ -221,7 +221,8 @@ export function simulatorUiClient(CORNER_NAMES) {
   let box = $('.kb-sim-summary'); if (!box) { box = el('p', 'kb-sim-summary'); box.setAttribute('data-no-translate', ''); box.setAttribute('aria-live', 'polite'); (q('pole') || lap).after(box); }
   const v = parseLap(lap.textContent), pole = parseLap(q('pole')?.textContent), slow = safeVal(slowestCorner);
   const parts = [];
-  if (Number.isFinite(v) && Number.isFinite(pole)) { const d = v - pole; parts.push(Math.abs(d) < 0.0005 ? t('이 조건의 계산은 실제 폴 기록과 같습니다.', 'With these conditions the lap matches the real pole.') : t('이 조건이면 실제 폴보다 ' + Math.abs(d).toFixed(3) + '초 ' + (d < 0 ? '빠릅니다.' : '느립니다.'), 'With these conditions the lap is ' + Math.abs(d).toFixed(3) + ' s ' + (d < 0 ? 'faster' : 'slower') + ' than the real pole.')); }
+  if ($('main').classList.contains('kb-cmp-view')) parts.push(t('비교 차량 간 차이는 모델 추정치입니다.', 'Differences between cars are model estimates.'));
+  else if (Number.isFinite(v) && Number.isFinite(pole)) { const d = v - pole; parts.push(Math.abs(d) < 0.0005 ? t('이 조건의 계산은 실제 폴 기록과 같습니다.', 'With these conditions the lap matches the real pole.') : t('이 조건이면 실제 폴보다 ' + Math.abs(d).toFixed(3) + '초 ' + (d < 0 ? '빠릅니다.' : '느립니다.'), 'With these conditions the lap is ' + Math.abs(d).toFixed(3) + ' s ' + (d < 0 ? 'faster' : 'slower') + ' than the real pole.')); }
   else if (Number.isFinite(v)) parts.push(t('실제 폴 기록이 없는 차라 ' + fmtLap(v) + '는 추정치입니다.', 'No real pole exists for this car, so ' + fmtLap(v) + ' is an estimate.'));
   if (slow && slow.corner) { const nm = nameAt(slow.corner); parts.push(t('가장 느린 곳은 ' + slow.corner + '번 코너' + (nm ? '(' + nm.name + ')' : '') + ', 약 ' + slow.speed + ' km/h입니다.', 'The slowest point is Turn ' + slow.corner + (nm ? ' (' + nm.name + ')' : '') + ', about ' + slow.speed + ' km/h.')); }
   box.textContent = parts.join(' ');
@@ -266,26 +267,60 @@ export function simulatorUiClient(CORNER_NAMES) {
   const hero = $('main .ls-hero'); if (!hero || $('.kb-sim-tabs')) return;
   const bar = el('div', 'kb-sim-tabs'); bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', t('시뮬레이터 보기', 'Simulator view')); bar.setAttribute('data-no-translate', '');
   const mk = (id, label) => { const b = el('button', '', label); b.type = 'button'; b.id = 'kb-tab-' + id; b.setAttribute('role', 'tab'); return b; };
-  const lapTab = mk('lap', t('랩타임 시뮬레이션', 'Lap-time simulation')), cmpTab = mk('compare', t('비교하기', 'Compare'));
-  bar.append(lapTab, cmpTab); hero.after(bar);
+  const lapTab = mk('lap', t('개요', 'Overview')), cmpTab = mk('compare', t('비교하기', 'Compare'));
+  const panels={lap:lapTab,compare:cmpTab,telemetry:mk('telemetry',t('텔레메트리','Telemetry')),strategy:mk('strategy',t('전략','Strategy')),conditions:mk('conditions',t('조건','Conditions')),method:mk('method',t('계산 근거','Method'))};
+  bar.append(...Object.values(panels)); hero.after(bar);
+  const home=!!$('.grid-duel'), params=new URLSearchParams(location.search);
+  for(const [key,id] of [['vs','compare'],['vs2','compare2']]){
+    const val=home?(key==='vs'?'2026':''):params.get(key);
+    if(val&&[...q(id).options].some(o=>o.value===val))q(id).value=val;
+  }
+  let comparing=home||!!params.get('vs');
+  const strat=$('.ls-strategy'), link=el('a','button',t('F1 피트 전략 설계','Plan F1 pit stops'));
+  link.href='/strategy?track='+encodeURIComponent(trackId()); link.hidden=true;
+  $('.ls-stage').after(link);
+  const form=$('form.ls-controls'), controls=el('details','grid-controls'), label=el('summary');
+  if(!home&&form){
+   hero.querySelector('h1').textContent='LapSim';
+   label.setAttribute('data-no-translate','');
+   label.textContent=t('서킷 · 머신 · 주행 조건 변경','Circuit · cars · driving conditions');
+   controls.open=!matchMedia('(max-width:900px)').matches;
+   form.before(controls);controls.append(label,form);
+  }
   const main = $('main');
   function show(which, focus) {
-   const cmp = which === 'compare';
-   lapTab.setAttribute('aria-selected', String(!cmp)); cmpTab.setAttribute('aria-selected', String(cmp)); lapTab.tabIndex = cmp ? -1 : 0; cmpTab.tabIndex = cmp ? 0 : -1;
-   main.classList.toggle('kb-cmp-view', cmp); if (focus) (cmp ? cmpTab : lapTab).focus();
-   try { history.replaceState(null, '', location.pathname + location.search + (cmp ? '#compare' : '')); } catch (e) {}
+   if(which==='compare'&&!comparing)controls.open=true;
+   if(which==='compare'||which==='lap')comparing=which==='compare';
+   const cmp=comparing;
+   main.dataset.gridView=which;
+   link.hidden=which!=='strategy';
+   if(!home&&form){
+    const focusPanel=!['lap','compare'].includes(which);
+    $('.ls-stage').hidden=focusPanel;
+    if(focusPanel)controls.open=which==='conditions';
+    if(which==='lap'&&!matchMedia('(max-width:900px)').matches)controls.open=true;
+   }
+   for(const sec of document.querySelectorAll('main section.panel.ls-panel')){
+    const key=sec===strat?'strategy':sec.matches('.ls-tel,.ls-brakes')?'telemetry':sec.matches('.ls-air,.ls-evo')?'conditions':sec.matches('.ls-cmp-panel')?'compare':'method';
+    sec.hidden=which!==key;
+    const fold=sec.querySelector('.kb-sec-fold'); if(!sec.hidden&&fold)fold.open=true;
+   }
+   for(const [k,b] of Object.entries(panels)){b.setAttribute('aria-selected',String(which===k));b.tabIndex=k===which?0:-1;}
+   main.classList.toggle('kb-cmp-view', cmp); if(focus)panels[which].focus();
+   try { if(!home)history.replaceState(history.state,'',location.pathname+location.search+(which==='lap'?'':'#'+which)); } catch (e) {}
    document.dispatchEvent(new CustomEvent('kb-sim-view', { detail: cmp ? 'compare' : 'lap' }));
   }
   showTab = show;
-  lapTab.addEventListener('click', () => show('lap')); cmpTab.addEventListener('click', () => show('compare'));
-  bar.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); show(lapTab.getAttribute('aria-selected') === 'true' ? 'compare' : 'lap', true); } });
+  for(const [k,b] of Object.entries(panels))b.addEventListener('click',()=>show(k));
+  bar.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const keys=Object.keys(panels);show(keys[(keys.indexOf(main.dataset.gridView)+(e.key==='ArrowRight'?1:keys.length-1))%keys.length],true); } });
   if (location.hash === '#setup') { const tr = new URLSearchParams(location.search).get('track'); location.href = '/setup' + (tr ? '?track=' + encodeURIComponent(tr) : ''); return; }
-  show(location.hash === '#compare' ? 'compare' : 'lap');
+  show(home?'compare':Object.hasOwn(panels,location.hash.slice(1))?location.hash.slice(1):comparing?'compare':'lap');
+  q('mode').addEventListener('change',()=>{if(q('mode').value==='manual')show('conditions');});
  }
  let showTab = null;
 
  const start = () => {
-  safe(tabs); safe(enhanceMap); safe(summary); safe(presets); safe(foldSections);
+  safe(foldSections); safe(tabs); safe(enhanceMap); safe(summary); safe(presets);
   const map = q('map'); if (map) new MutationObserver(() => { safe(enhanceMap); }).observe(map, { childList: true });
   let timer = null; const lap = q('lap'); if (lap) new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(() => safe(summary), 120); }).observe(lap, { childList: true, characterData: true, subtree: true });
  };

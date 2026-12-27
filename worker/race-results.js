@@ -1,5 +1,5 @@
 import {cachedPublished} from './published-cache.js';
-import {archive,readDocument} from './wec.js';
+import {archive,readDocument,publishedWec} from './wec.js';
 import {tiEvents,eventSessions,tiGet,TI_SESSIONS} from './tracinginsights.js';
 
 const TTL=300000, memory=new Map(), pending=new Map();
@@ -247,7 +247,7 @@ export async function raceResultsRoute(request,env={}){
  const series=u.searchParams.get('series'),event=u.searchParams.get('event'),category=u.searchParams.get('category'),session=u.searchParams.get('session'),year=Number(u.searchParams.get('season')||new Date().getUTCFullYear());
  if(!['f1','wec'].includes(series)||!Number.isInteger(year)||year<2018||year>new Date().getUTCFullYear()||event&&!/^\d{1,2}$/.test(event)||category&&(!/^[A-Za-z0-9 -]{1,40}$/.test(category)||series==='f1')||session&&(series==='f1'?!F1_SESSION_IDS[session]:!/^[a-z0-9-]{1,40}$/.test(session)))return respond({error:'Invalid race selection'},400);
  try{
-  const result=await cachedPublished(env,`race-results/${series}/${year}/${event||'latest'}/${session||'latest'}/${category||'default'}`,async()=>series==='f1'?f1Route(year,event,session):wecRoute(year,event,category,session,env));
+  const result=await cachedPublished(env,`race-results/${series}/${year}/${event||'latest'}/${session||'latest'}/${category||'default'}`,async()=>series==='f1'?f1Route(year,event,session):publishedWec(env,source=>wecRoute(year,event,category,session,source)));
   return respond(result);
  }catch(error){return respond({error:error.status===404?'Race results not published':'Published race results are temporarily unavailable. Please retry.'},error.status===404?404:502);}
 }

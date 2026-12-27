@@ -1,7 +1,8 @@
+import {openf1Get} from './openf1.js';
 import {NEW_SERIES,newSeriesStandings} from './series_standings.js';
-import {archive,readDocument} from './wec.js';
+import {archive,readDocument,publishedWec} from './wec.js';
 const TTL=300000,cache=new Map(),pending=new Map();
-export const STANDINGS_TOOLS=[{name:'motorsport_championship_standings',description:'Read current published championship points for F1 (FastF1), WEC (Al Kamel), IMSA, Formula E, NLS, ELMS or Asian Le Mans. Start without category; use returned category IDs to switch driver/team/manufacturer/cup standings. Preserve actual cross-year season, provisional status, class labels, source and retrieved time.',inputSchema:{type:'object',properties:{series:{type:'string',enum:['f1','wec','imsa','formula-e','nls','elms','alms']},category:{type:'string'}},required:['series'],additionalProperties:false},annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:true}}];
+export const STANDINGS_TOOLS=[{name:'motorsport_championship_standings',description:'Read current published championship points for F1 (Jolpica or provisional OpenF1), WEC (Al Kamel), IMSA, Formula E, NLS, ELMS or Asian Le Mans. Start without category; use returned category IDs to switch driver/team/manufacturer/cup standings. Preserve actual cross-year season, provisional status, class labels, source and retrieved time.',inputSchema:{type:'object',properties:{series:{type:'string',enum:['f1','wec','imsa','formula-e','nls','elms','alms']},category:{type:'string'}},required:['series'],additionalProperties:false},annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:true}}];
 export async function standingsCall(args,env){const u=new URL('https://internal/api/championship-standings');u.searchParams.set('series',args.series);if(args.category)u.searchParams.set(args.series==='f1'?'kind':'category',args.category);const r=await standingsRoute(new Request(u),env);return {content:[{type:'text',text:await r.text()}],isError:!r.ok};}
 const labels={'hypercar-manufacturers':'하이퍼카 · 매뉴팩처러','hypercar-drivers':'하이퍼카 · 드라이버','hypercar-teams':'하이퍼카 · 팀','lmgt3-drivers':'LMGT3 · 드라이버','lmgt3-teams':'LMGT3 · 팀'};
 async function memo(key,fn){const hit=cache.get(key);if(hit&&Date.now()-hit.at<TTL)return hit.data;if(pending.has(key))return pending.get(key);const p=(async()=>{const data=await fn();cache.set(key,{at:Date.now(),data});return data;})();pending.set(key,p);try{return await p;}finally{pending.delete(key);}}
@@ -55,14 +56,41 @@ export function normalizeF1Standings(raw,kind,year){
  if(rows.some(r=>!r.name||!Number.isInteger(r.position)||r.position<1||!Number.isFinite(r.points)||r.points<0))throw Error('Invalid FastF1 standings');
  return {series:'f1',season:year,round:Number(list.round),provider:'Jolpica · FastF1 standings database',source:`https://api.jolpi.ca/ergast/f1/${year}/last/${kind==='drivers'?'driverStandings':'constructorStandings'}/`,retrieved_at:new Date().toISOString(),categories:[{id:kind,label:kind==='drivers'?'드라이버':'컨스트럭터',rows}]};
 }
+// OpenF1 is a separate, provisional snapshot. Do not splice it into the Jolpica table.
+export async function sessionStandings(kind, year, get=openf1Get) {
+ const races=(await get('sessions',{year,session_name:'Race'}))
+  .filter(s=>s.year===year&&s.session_name==='Race'&&!s.is_cancelled&&Date.parse(s.date_end)<Date.now()-7200000)
+  .sort((a,b)=>Date.parse(b.date_end)-Date.parse(a.date_end));
+ const race=races[0], drivers=kind==='drivers';
+ if(!Number.isInteger(race?.session_key))throw Error('No completed race');
+ const params={session_key:race.session_key}, path=drivers?'championship_drivers':'championship_teams';
+ const table=await get(path,params);
+ const entries=drivers?await get('drivers',params):[];
+ const names=new Map(entries.filter(x=>x.session_key===race.session_key).map(x=>[x.driver_number,x]));
+ const rows=table.map(x=>{
+  if(x.session_key!==race.session_key||x.meeting_key!==race.meeting_key)throw Error('Mixed sessions');
+  const person=names.get(x.driver_number);
+  if(drivers&&!Number.isInteger(x.driver_number))throw Error('Missing car number');
+  return {position:x.position_current,points:x.points_current,name:drivers?person?.full_name||'#'+x.driver_number:x.team_name,
+   number:drivers?String(x.driver_number):'',team:drivers?person?.team_name||'':''};
+ }).sort((a,b)=>a.position-b.position);
+ const ids=new Set(rows.map(r=>drivers?r.number:r.name));
+ if(rows.length<(drivers?20:10)||ids.size!==rows.length||rows.some((r,i)=>r.position!==i+1||!r.name||!Number.isFinite(r.points)||r.points<0)||
+    (drivers&&[...names.keys()].some(n=>!ids.has(String(n)))))throw Error('Incomplete session standings');
+ return {series:'f1',season:year,event:race.location+' · '+race.date_end.slice(0,10),provider:'OpenF1',classification:'PROVISIONAL',
+  source:'https://api.openf1.org/v1/'+path+'?session_key='+race.session_key,retrieved_at:new Date().toISOString(),
+  categories:[{id:kind,label:drivers?'드라이버':'컨스트럭터',rows}]};
+}
 async function f1Standings(kind,year,env){
  try{
   const endpoint=kind==='drivers'?'driverStandings':'constructorStandings';
-  const response=await fetch(`https://api.jolpi.ca/ergast/f1/${year}/last/${endpoint}.json?limit=100`,{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(8000)});
+  for(const path of [endpoint.toLowerCase()+'.json','last/'+endpoint+'.json?limit=100'])try{
+  const response=await fetch(`https://api.jolpi.ca/ergast/f1/${year}/${path}`,{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(3200)});
   if(!response.ok)throw Error('FastF1 database unavailable');
-  return normalizeF1Standings(await response.json(),kind,year);
+  return {...normalizeF1Standings(await response.json(),kind,year),source:`https://api.jolpi.ca/ergast/f1/${year}/${path}`};
+  }catch(error){if(path.startsWith('last/'))throw error;}
  }catch{
-  throw Error('FastF1 standings database is unavailable right now. Use web search for the current standings and cite the source.');
+  return sessionStandings(kind,year);
  }
 }
 export async function standingsRoute(request,env,ctx){
@@ -77,7 +105,7 @@ export async function standingsRoute(request,env,ctx){
  const respond=data=>new Response(JSON.stringify(data),{headers:{...headers,'cache-control':'public, max-age=60, s-maxage=120, stale-while-revalidate=300'}});
  const valid=data=>(NEW_SERIES.includes(series)?String(data?.season).includes(String(year)):data?.season===year)&&data?.series===series&&data.categories?.some(c=>(c.id===selected||selected==='default')&&c.rows?.length)&&Number.isFinite(Date.parse(data.retrieved_at));
  const refresh=()=>memo('refresh-'+key,async()=>{
-  const data=NEW_SERIES.includes(series)?await newSeriesStandings(series,selected,year,env):series==='wec'?await wecStandings(year,selected,env):await f1Standings(kind,year,env);
+  const data=NEW_SERIES.includes(series)?await newSeriesStandings(series,selected,year,env):series==='wec'?await publishedWec(env,source=>wecStandings(year,selected,source)):await f1Standings(kind,year,env);
   if(!valid(data))throw Error('Unexpected standings');
   if(env.BUCKET)try{await env.BUCKET.put(key,JSON.stringify({checked_at:Date.now(),data}),{httpMetadata:{contentType:'application/json'}});}catch{console.error('Standings cache write failed');}
   return data;
@@ -100,6 +128,7 @@ export async function standingsRoute(request,env,ctx){
    if(stale)ctx.waitUntil(refresh().catch(()=>console.error('Standings refresh unavailable',series,selected)));
    return respond({...saved.data,stale,refreshing:stale,cached:true,cache_age_seconds:Math.floor(age/1000)});
   }
+  if(series==='wec')try{return respond(await refresh());}catch{return new Response(JSON.stringify({error:'WEC standings unavailable'}),{status:502,headers});}
   ctx.waitUntil(refresh().catch(()=>console.error('Standings initial fetch unavailable',series,selected)));
   return new Response(JSON.stringify({pending:true,message:'수집 서버를 준비하고 공식 순위를 확인하고 있습니다. 잠시만 기다려 주세요.'}),{status:202,headers:{...headers,'retry-after':'3'}});
  }

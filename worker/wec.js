@@ -55,6 +55,14 @@ function flatten(nodes,folders=[],out=[]){
  for(const n of nodes??[]){if(n.url){if(!/\.(?:csv|pdf)$/i.test(new URL(n.url,ORIGIN).pathname))continue;out.push({title:n.name,url:alkamelUrl(n.url),format:String(n.extension??'').toLowerCase(),published_at:n.date??null,folders});}else flatten(n.children,[...folders,n.name].filter(Boolean),out);}
  return out;
 }
+// Public tables can read the official archive without waking the live collector.
+export async function publishedWec(env, read) {
+ try { return await read(undefined); }
+ catch (error) {
+  if(error.status===404 || !env || !cloudConfigured(env))throw error;
+  return read(env);
+ }
+}
 export async function archive(season_id,env){
  const s=await jsonSource(INDEX,env);
  if(s.data.type!=='seasons_index'||!Array.isArray(s.data.seasons)||!s.data.seasons.length)throw Error('Al Kamel season index schema changed or is empty.');

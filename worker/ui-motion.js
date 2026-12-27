@@ -243,13 +243,13 @@ export function uiMotionClient() {
    const fresh = !rp.car?.isConnected || !rp.cursor?.isConnected || !rp.model;
    if (!fresh) return true;
    rp.car?.remove(); rp.cursor?.remove();
-   rp.model = lapModel(); rp.lapS = parseLap(lap.textContent); if (!rp.model || !Number.isFinite(rp.lapS)) { rp.model = null; return false; }
+   rp.model = lapModel(); rp.lapS = window.kbResult?.rows[0]?.lap || parseLap(lap.textContent); if (!rp.model || !Number.isFinite(rp.lapS)) { rp.model = null; return false; }
    rp.car = document.createElementNS(ns, 'circle'); rp.car.setAttribute('r', String(rp.model.width * 1.5)); rp.car.setAttribute('stroke-width', String(rp.model.width * 0.5)); rp.car.setAttribute('class', 'kb-car'); rp.model.svg.append(rp.car);
    rp.cursor = document.createElementNS(ns, 'line'); rp.cursor.setAttribute('y1', '12'); rp.cursor.setAttribute('y2', '250'); rp.cursor.setAttribute('class', 'kb-cursor'); rp.model.trace.append(rp.cursor);
    stopBtn.hidden = false; return true;
   }
   function render() {
-   if (!ensure()) return; const m = rp.model, f = m.fracAtTime(rp.k), p = m.point(f);
+   if (!ensure()) return; const m = rp.model, f = window.gridFrame?.(m,rp.k) ?? m.fracAtTime(rp.k), p = m.point(f);
    rp.car.setAttribute('cx', p.x.toFixed(1)); rp.car.setAttribute('cy', p.y.toFixed(1));
    const x = (m.x0 + (m.x1 - m.x0) * f).toFixed(1); rp.cursor.setAttribute('x1', x); rp.cursor.setAttribute('x2', x);
    seek.value = String(Math.round(rp.k * 1000)); seek.setAttribute('aria-valuetext', fmtLap(rp.k * rp.lapS));
@@ -260,9 +260,9 @@ export function uiMotionClient() {
    const dur = rp.lapS / speedup() * 1000; rp.k = Math.min(1, rp.k + (now - rp.last) / dur); rp.last = now;
    render(); if (rp.k >= 1) { pause(); return; } rp.raf = requestAnimationFrame(frame);
   }
-  function play() { if (reduce() || !ensure()) return; if (rp.k >= 1) rp.k = 0; rp.running = true; rp.last = performance.now(); label(); rp.raf = requestAnimationFrame(frame); }
+  function play() { if (rp.running || !ensure()) return; if (rp.k >= 1) rp.k = 0; rp.running = true; rp.last = performance.now(); label(); rp.raf = requestAnimationFrame(frame); }
   function pause() { rp.running = false; cancelAnimationFrame(rp.raf); label(); }
-  function stop() { pause(); rp.k = 0; rp.car?.remove(); rp.cursor?.remove(); rp.car = rp.cursor = rp.model = null; seek.value = '0'; clock.textContent = ''; stopBtn.hidden = true; label(); }
+  function stop() { pause(); rp.k = 0; rp.car?.remove(); rp.cursor?.remove(); rp.car = rp.cursor = rp.model = null; seek.value = '0'; clock.textContent = ''; stopBtn.hidden = true; window.gridReset?.(); label(); }
   function seekTo(k) { rp.k = Math.min(1, Math.max(0, k)); render(); if (rp.running) rp.last = performance.now(); label(); }
   playBtn.addEventListener('click', () => rp.running ? pause() : play());
   stopBtn.addEventListener('click', stop);
@@ -280,7 +280,7 @@ export function uiMotionClient() {
   label();
   // First view: draw the line, count up the lap, then replay once.
   let first = true;
-  const io = new IntersectionObserver(entries => { if (!first || !entries.some(x => x.isIntersecting)) return; first = false; io.disconnect(); safe(drawOn); safe(countUp); if (!reduce()) setTimeout(() => safe(play), 1300); }, { threshold: 0.35 });
+  const io = new IntersectionObserver(entries => { if (!first || !entries.some(x => x.isIntersecting)) return; first = false; io.disconnect(); safe(drawOn); if (!document.querySelector('.grid-duel')) safe(countUp); if (!reduce()) setTimeout(() => safe(play), 1300); }, { threshold: 0.35 });
   io.observe(mapBox);
  }
 

@@ -2,8 +2,8 @@ const SITE_NAMES = { ko: '꽁보다 모터스포츠', en: 'Kongboda Motorsports'
 
 const PAGES = {
   '/': {
-    ko: ['그럴듯한 답 말고, 계산된 답', 'F1·WEC 랩타임, 셋업, 하이퍼카 BoP를 실제 랩으로 보정한 물리 모델로 계산하고 FIA 문서와 공식 타이밍을 근거로 보여 줍니다.'],
-    en: ['Not a plausible answer. A calculated one', 'F1 and WEC lap times, set-ups and Hypercar BoP, calculated with a physics model calibrated on real laps and backed by FIA documents and official timing.'],
+    ko: ['F1 · WEC 머신 비교와 레이스 전략', 'F1·WEC 랩타임, 셋업, 하이퍼카 BoP를 실제 랩으로 보정한 물리 모델로 계산하고 FIA 문서와 공식 타이밍을 근거로 보여 줍니다.'],
+    en: ['F1 & WEC car comparisons and race strategy', 'F1 and WEC lap times, set-ups and Hypercar BoP, calculated with a physics model calibrated on real laps and backed by FIA documents and official timing.'],
   },
   '/about': {
     ko: ['꽁보다 소개', '레이스 기록을 이해하는 수고를 덜어주는 꽁보다 모터스포츠를 소개합니다. 공식 주최 기관과 구분되는 독립 분석 서비스입니다.'],
@@ -17,6 +17,10 @@ const PAGES = {
     ko: ['유용한 사이트', 'FIA 문서와 공식 타이밍 기록, 모터스포츠 전문 매체와 공학 자료를 찾아보세요. 공식 기록과 보도를 구분해 안내합니다.'],
     en: ['Useful websites', 'Find official FIA documents, timing records, motorsport reporting and engineering resources, with official records distinguished from reporting.'],
   },
+  '/garage': {ko:['머신 설계와 고스트 레이스','직접 설계한 머신으로 세 서킷에서 경쟁합니다.'],en:['Garage','Design a car and race on three circuits.']},
+  '/strategy': {ko:['StrategySim','F1 서킷별 타이어 조합과 피트 정차 시점을 비교합니다.'],en:['StrategySim','Compare F1 tyres and pit windows']},
+  '/racing': {ko:['Racing','대회별 경기 일정과 결과, 챔피언십 순위를 확인하세요.'],en:['Racing','Calendars, results and standings']},
+  '/story': {ko:['꽁보다의 분석 방식','꽁보다 모터스포츠의 이름과 분석 방식, 데이터 출처를 소개합니다.'],en:['How Kongboda works','How Kongboda uses racing models and published sources.']},
   '/simulation': {
     ko: ['랩 시뮬레이터', '물리 모델로 F1 머신의 한 바퀴를 계산합니다. 트랙별 속도, 섹터 시간과 무게·출력·그립이 랩타임에 주는 영향을 확인하세요.'],
     en: ['Lap simulator', 'A physics model simulates one F1 lap. See speed, sector times and how weight, power and grip change the lap time on each track.'],
@@ -60,7 +64,7 @@ const SERIES = {
 };
 
 export const publicSitePaths = Object.freeze([
-  '/', '/about', '/guide', '/resources', '/simulation', '/setup', '/bop', '/ai', '/privacy',
+  '/', '/about', '/guide', '/resources', '/simulation', '/garage', '/strategy', '/racing', '/story', '/setup', '/bop', '/ai', '/privacy',
   ...Object.keys(SERIES).map(slug => `/championships/${slug}`),
 ]);
 
