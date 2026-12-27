@@ -83,6 +83,14 @@ export const gridCss = `
 .race-screen .grid-score :is(small,.grid-ribbon){grid-column:1/-1;margin:0;min-height:0}
 .race-screen .grid-duel .ls-map{max-height:32vh}
 .race-screen .grid-notes{margin:12px 0 0;font-size:14px}
+.race-share{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.race-share .pill,.race-preview .pill{min-height:44px;font:inherit;cursor:pointer}
+.race-preview{width:min(540px,94vw);max-height:94dvh;box-sizing:border-box;padding:18px;border:1px solid var(--line);border-radius:14px;color:var(--text);background:var(--surface);overflow:auto}
+.race-preview::backdrop{background:#000b}
+.race-preview canvas{display:block;width:100%;height:auto;margin:12px auto;max-width:58vh}
+.race-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.race-preview a{display:inline-flex;align-items:center;text-decoration:none}
+.race-preview input{width:100%;font:inherit}
 .race-screen .grid-insight p{margin:6px 0}
 .race-screen .grid-duel[aria-busy=true]{opacity:.4;pointer-events:none}
 .race-guide{border-top:1px solid var(--line);padding:38px 0}
@@ -447,6 +455,130 @@ export function gridClient() {
     };
   }
   const colors = ["#13bb9d", "#fa7351", "#9483ff"];
+  // Match the replay's path order and the 60 distance intervals on its timing strip.
+  function racePoster(title, rows, rank, bands) {
+    const canvas = el("canvas");
+    canvas.width = canvas.height = 1200;
+    const c = canvas.getContext("2d");
+    const ink = "#f2f5f6", mint = "#00d6bc", muted = "#a6b2b8";
+    const text = (value, x, y, size, color = ink, width = 1072, mono = false) => {
+      c.fillStyle = color;
+      c.font = "bold " + size + "px " + (mono ? "ui-monospace, monospace" : "sans-serif");
+      c.fillText(value, x, y, width);
+    };
+    const rect = (x,y,w,h,color) => { c.fillStyle = color; c.fillRect(x,y,w,h); };
+    rect(0,0,1200,1200,"#0a0e10");
+    const logo = $('img[src*="/assets/brand-mark.svg"]');
+    if (logo?.naturalWidth) c.drawImage(logo,64,46,240,80);
+    else text("KONGBODA",64,100,38,mint);
+    c.textAlign = "right";
+    text(t("가상 대결  /  모델 예측","VIRTUAL LAP  /  MODEL ESTIMATE"),1136,98,28,muted);
+    c.textAlign = "left";
+    rect(64,150,1072,2,"#314044");
+    const [track,pair] = title.split(" · ");
+    text(track,64,239,70,ink,534);
+    c.textAlign = "right";
+    text(pair || "",1136,231,36,muted,490,true);
+    c.textAlign = "left";
+    const paths = all(".grid-duel svg.ls-map g>path");
+    const bounds = paths.map(p => p.getBBox());
+    const x = Math.min(...bounds.map(b=>b.x)), y = Math.min(...bounds.map(b=>b.y));
+    const w = Math.max(...bounds.map(b=>b.x+b.width))-x;
+    const h = Math.max(...bounds.map(b=>b.y+b.height))-y;
+    if (!(w>0 && h>0)) throw new Error("Missing circuit");
+    const scale = Math.min(970/w,346/h);
+    c.save();
+    c.translate(600-(x+w/2)*scale,466-(y+h/2)*scale);
+    c.scale(scale,scale);
+    c.lineWidth = 10/scale;
+    c.lineJoin = c.lineCap = "round";
+    c.strokeStyle = ink;
+    for (const path of paths) c.stroke(new Path2D(path.getAttribute("d")));
+    const start = paths[0].getPointAtLength(0);
+    c.beginPath();
+    c.arc(start.x,start.y,14/scale,0,2*Math.PI);
+    c.fillStyle = mint;
+    c.fill();
+    c.restore();
+    rank.forEach((idx,i) => {
+      const left = 64+i*552, row = rows[idx];
+      rect(left,704,7,107,colors[idx]);
+      text("P"+(i+1)+"   "+row.car,left+22,734,30,ink,485);
+      text(fmt(row.lap),left+22,803,58,ink,300,true);
+      if (i) text("+"+(row.lap-rows[rank[0]].lap).toFixed(3),left+318,800,32,muted,188,true);
+    });
+    bands.forEach((i,k)=>rect(64+k*1072/bands.length,850,1072/bands.length-2,16,colors[i]));
+    text(t("구간별 우세  ·  출발 → 결승","Quickest by segment  ·  start → finish"),64,906,25,muted);
+    const [a,b] = rank.map(i=>rows[i]);
+    if (a.sectors?.length===3 && b.sectors?.length===3) {
+      text(t("구간별 기록 차이","Sector gaps"),64,971,27,muted);
+      a.sectors.forEach((time,i)=>{
+        const delta = b.sectors[i]-time;
+        const leader = Math.abs(delta)<0.0005 ? 0 : delta>0 ? 1 : 2;
+        text("S"+(i+1)+"   "+(leader ? "P"+leader+"  "+Math.abs(delta).toFixed(3)+" s" : "="),
+          64+i*365,1036,33,leader ? colors[rank[leader-1]] : ink,342,true);
+      });
+    } else {
+      text(t("최고 속도","Top speed"),64,971,27,muted);
+      rank.forEach((idx,i)=>text("P"+(i+1)+"   "+rows[idx].vmax.toFixed(1)+" km/h",64+i*552,1036,34,colors[idx],490,true));
+    }
+    rect(64,1082,1072,2,"#314044");
+    text("kongboda-motorsports.vercel.app",64,1150,30,ink);
+    return canvas;
+  }
+
+  function shareRace(notes, rows, rank, bands) {
+    const controls = el("div","race-share");
+    const status = el("span","fine");
+    status.setAttribute("role","status");
+    const open = btn(t("대결 결과 공유","Share matchup"), async () => {
+      open.disabled = true;
+      status.textContent = "";
+      try {
+        const link = new URL($(".grid-choices .primary").href);
+        const title = $(".race-screen h2").textContent;
+        const canvas = racePoster(title,rows,rank,bands);
+        const blob = await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+        if (!blob || !open.isConnected) throw new Error("Export unavailable");
+        const dialog = el("dialog","race-preview");
+        const heading = el("div","race-preview-heading");
+        dialog.setAttribute("aria-label",title);
+        heading.append(el("strong","",title),btn(t("닫기","Close"),()=>dialog.close()));
+        const tools = el("div","race-share");
+        const feedback = el("span","fine");
+        feedback.setAttribute("role","status");
+        const save = el("a","button primary",t("PNG 저장","Save PNG"));
+        save.download = "kongboda-"+link.searchParams.get("track")+".png";
+        save.href = URL.createObjectURL(blob);
+        dialog.addEventListener("close",()=>{ URL.revokeObjectURL(save.href); dialog.remove(); },{once:true});
+        tools.append(save);
+        if (navigator.share && navigator.canShare && typeof File === "function") {
+          const files = [new File([blob],save.download,{type:blob.type})];
+          if (navigator.canShare({files})) tools.append(btn(t("이미지 공유","Share image"),async()=>{
+            try { await navigator.share({files,title}); }
+            catch (err) { if (err.name!=="AbortError") feedback.textContent=t("PNG로 저장해 주세요.","Please save the PNG."); }
+          }));
+        }
+        tools.append(btn(t("비교 링크 복사","Copy comparison link"),async()=>{
+          try { await navigator.clipboard.writeText(link.href); feedback.textContent=t("링크를 복사했습니다.","Link copied."); }
+          catch {
+            const input = dialog.querySelector("input") || el("input");
+            input.readOnly = true;
+            input.value = link.href;
+            dialog.append(input);
+            input.select();
+          }
+        }));
+        canvas.setAttribute("aria-label",title+" · "+$(".grid-takeaway").textContent);
+        dialog.append(heading,canvas,tools,feedback);
+        document.body.append(dialog);
+        dialog.showModal();
+      } catch { status.textContent=t("이미지를 만들지 못했습니다. 다시 시도해 주세요.","Could not create the image. Please retry."); }
+      finally { open.disabled = false; }
+    });
+    controls.append(open,status);
+    notes.prepend(controls);
+  }
   const fmt = (x) =>
     Math.floor(x / 60) + ":" + (x % 60).toFixed(3).padStart(6, "0");
   const shelfKey = "kb-lap-library-v1";
@@ -1057,11 +1189,13 @@ export function gridClient() {
       "aria-label",
       t("거리순 구간별 우세 차량 색상", "Quickest car by distance interval"),
     );
+    const bands = [];
     for (let k = 0; k < 60; k++) {
       const dt = rows.map((_, i) => at(i, (k + 1) / 60) - at(i, k / 60));
       const best = dt.indexOf(Math.min(...dt)),
         band = el("span");
       band.style.background = colors[best];
+      bands.push(best);
       band.title = Math.round((k * length) / 60) + " m · " + rows[best].car;
       ribbon.append(band);
     }
@@ -1073,6 +1207,7 @@ export function gridClient() {
         t("구간별 우세 · 출발 → 결승", "Quickest by segment · start → finish"),
       ),
     );
+    if (home && rows.length === 2) shareRace(notes, rows, rank, bands);
     const dots = [];
     window.gridReset = () => {
       dots.forEach((d) => d.remove());
