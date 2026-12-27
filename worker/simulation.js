@@ -1479,8 +1479,11 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
   let pending = false;
   const update = () => {
     if (pending) return; pending = true;
-    requestAnimationFrame(() => {
+    // Coalesce initial tab/selection events without waiting for a visible frame.
+    const schedule = !lastView && document.querySelector('.grid-duel') ? setTimeout : requestAnimationFrame;
+    schedule(() => {
       pending = false;
+      if (life?.signal.aborted) return;
       // options start at the real qualifying's state when this car's season raced here (Brazil 2026: Alt, OT off), else the defaults
       if (state.view==='compare'){
         for(const select of [q('compare'),q('compare2')].filter(Boolean)){
@@ -1502,6 +1505,10 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
       const weather = state.mode === 'manual' ? weatherKeys.map(key => state.manual[key]).join(',') : '';
       window.kbResult={rows:v.cmpRows, speeds:v.splits, corners:v.chartCorners, length:v.tel.len, car:state.carId, rivals:state.compareIds||[], lang:data.lang, weather};
       const selected=data.cars[state.carId], ref=data.conds[selected.series ? state.carId : String(selected.year)];
+      if (document.querySelector('.grid-duel') && state.mode==='real') {
+        window.kbResult.wecLaps = [state.carId,...window.kbResult.rivals].map(id =>
+          id.startsWith('wec-') && data.cars[id]?.kind==='calibrated' ? data.conds[id]?.realLap : null);
+      }
       if (state.mode==='real' && !Object.values(state.active).some(Boolean) && ['calibrated','learned'].includes(selected.kind)) {
         window.kbResult.reference=(!selected.series && selected.fix && data.driverQuali?.[String(selected.year)]?.[state.driver]?.lap) || ref?.realLap;
         window.kbResult.corrected=!!selected.fix;
@@ -1525,6 +1532,19 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
     fetch(VIEWS + BUILD + '/' + viewHash(key) + '.json', ac ? {signal: ac.signal} : {}).then(r => r.ok ? r.json() : null).then(j => { clearTimeout(tm); then(j && j.build === BUILD && j.state === key ? unpack(j.v) : null); }, () => { clearTimeout(tm); then(null); }); };
   const viewOf = (st, done) => {
     const id = ++wid; busy(true);
+    if (W && !lastView && document.querySelector('.grid-duel')) {
+      // Start local work during the cache lookup. Only the first valid result paints.
+      let settled = false;
+      const accept = v => {
+        if (!v || settled || id !== wid || life?.signal.aborted) return;
+        settled = true;
+        busy(false);
+        done(v);
+      };
+      stored(st, accept);
+      live(st, accept, id);
+      return;
+    }
     stored(st, sv => { if (id !== wid) return; if (sv) { busy(false); done(sv); return; } live(st, done, id); });
   };
   const live = (st, done, id) => {

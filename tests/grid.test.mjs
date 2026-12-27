@@ -78,6 +78,14 @@ test("every offered strategy track has a usable reference and valid initial stin
   for (const track of tracks)
     assert.match(strategyPage({ track }, "en"), /Your plan/, track);
 });
+test("home pairs only matching qualifying laps with each car and labels the dataset", () => {
+  const home = duel("ko", "");
+  assert.deepEqual([...home.matchAll(/data-poles="([^"]+)"/g)].map(m=>m[1]),
+    ["0,81.786","104.361,0","69.954,72.051","0,0"]);
+  assert.match(home,/오늘의 모터스포츠 질문/);
+  assert.match(home,/2025 \(23\).*2026 \(22\).*자료 반영일 2026-12-05/);
+  assert.match(duel("en",""),/Today's motorsport question[\s\S]*Dataset snapshot/);
+});
 test("the duel shortcuts use actual circuits and the client serializes", () => {
   const page = simulationPage({ track: "monza", car: "2027" }, "en");
   const tracks = page.match(/select name="track".*?<\/select>/s)[0];

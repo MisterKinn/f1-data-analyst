@@ -1,6 +1,10 @@
 import {setupTranslations} from './briefing-guide.js';
 // Explicit translations shared by server markup and dynamic browser updates.
 export const translations = {
+ "오늘의 모터스포츠 질문":"Today's motorsport question",
+ "최근 비교 이어보기":"Resume comparison",
+ "이 기기에서 지우기":"Forget on this device",
+ "실측 기록과 비교":"Compare with recorded laps",
  "연결이 끊기면 이 기기의 꽁보다 알림으로 알려 드립니다.":"If the connection is lost, Kongboda alerts on this device tell you.",
  "FIAWEC+ 연결":"FIAWEC+ connection",
 "FIAWEC+ 계정을 꽁보다 계정에 한 번 연결해 두면, WEC 세션마다 로그인하지 않아도 실시간 브리핑이 자동으로 타이밍을 읽습니다.":"Connect your FIAWEC+ account to your Kongboda account once, and live briefings read WEC timing automatically, with no sign-in each session.",

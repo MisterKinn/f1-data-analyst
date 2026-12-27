@@ -1,4 +1,9 @@
 import { homeMethods } from "./home-pitch.js";
+import { lapsimF1Poles } from "./lapsim/f1-poles-data.js";
+
+// Snapshot of the qualifying dataset at bc2bd6c. Update with f1-poles-data.js.
+export const poleSnapshot = Object.fromEntries(["2025","2026"].map(year =>
+  [year, Object.values(lapsimF1Poles).filter(track => track[year]?.lap > 0).length]));
 
 export function duel(lang, page) {
   const t = (k, e) => lang === "en" ? e : k;
@@ -9,7 +14,10 @@ export function duel(lang, page) {
     ["le-mans","wec-lmh","wec-lmdh","르망","Le Mans","LMH vs LMDh","두 하이퍼카의 차이는 어디서 날까?","Where do the Hypercars gain time?"],
   ];
   const link = ([track,car,vs]) => `/simulation?track=${track}&car=${car}&vs=${vs}#compare`;
-  const choices = races.map((r,i) => `<a href="${link(r)}" data-pair="${t(r[3],r[4])} · ${r[5]}" aria-current="${!i}"><b>${t(r[3],r[4])}</b><span>${t(r[6],r[7])}</span></a>`).join("");
+  const choices = races.map((r,i) => {
+    const poles = r.slice(1,3).map(year => lapsimF1Poles[r[0]]?.[year]?.lap || 0);
+    return `<a href="${link(r)}" data-pair="${t(r[3],r[4])} · ${r[5]}" data-poles="${poles}" aria-current="${!i}"><b>${t(r[3],r[4])}</b><span>${t(r[6],r[7])}</span></a>`;
+  }).join("");
   const guides = [
     ["LapSim","/simulation","어떤 머신이 더 빠를까?","Which car is quicker?","랩타임과 구간별 속도","Lap times and speed traces"],
     ["StrategySim","/strategy?track=monza&challenge=1","지금 피트에 들어갈까?","Should I pit now?","타이어 교체 시점별 완주 시간","Race time by pit window"],
@@ -34,16 +42,18 @@ export function duel(lang, page) {
     </section>
   </div>
   <div class="race-guide" data-no-translate>
+    <div class="race-recent" hidden></div>
     <h2>${t("어떤 장면이 궁금하세요?","What caught your eye?")}</h2>
     <div class="race-tools">${guides}</div>
     <section class="race-question">
-      <div><small>${t("꽁보다 AI · 질문 예시","KONGBODA AI · EXAMPLE")}</small>
+      <div><small>${t("오늘의 모터스포츠 질문","Today's motorsport question")}</small>
       <h2>${t("몬자에서는 왜 리어 윙을 얇게 쓸까요?","Why run a flatter rear wing at Monza?")}</h2></div>
       <div><p>${t("리어 윙을 눕히면 공기 저항이 줄어 직선에서 더 빨라집니다. 대신 차를 노면으로 누르는 힘도 약해져 코너에서는 손해를 볼 수 있어요. 긴 직선이 많은 몬자에서는 직선에서 버는 시간이 더 클 수 있습니다.","A flatter wing reduces drag on the straights but produces less downforce in corners. At Monza, the long straights can make the time saved there worth the loss in the turns.")}</p>
       <a href="/setup?track=monza">${t("몬자 셋업 살펴보기","Explore Monza setup")} ↗</a> <a href="/ai">${t("내 AI로 질문하기","Ask your AI")} ↗</a></div>
     </section>
   </div>${homeMethods(lang)}
   <section class="race-sources" data-no-translate><h2>${t("기록을 읽을 때","Reading the numbers")}</h2>
+  <p class="fine">${t("F1 예선 기록 · 수록 서킷","F1 qualifying · circuits covered")} · 2025 (${poleSnapshot[2025]}) · 2026 (${poleSnapshot[2026]})<br><a href="https://github.com/MisterKinn/f1-data-analyst/commit/bc2bd6c">TracingInsights · ${t("자료 반영일","Dataset snapshot")} 2026-12-05 ↗</a></p>
   <p>${t("위 대결은 실제 경기 결과가 아닙니다. 실제 예선 기록으로 보정한 모델의 예측이며, 노면 온도와 타이어 등 주행 조건에 따라 달라집니다. WEC 성능 균형 추정값은 공식 발표 수치와 구분해 보세요.","These matchups are model projections calibrated against qualifying laps. Track temperature and tyres can change the result. WEC balance estimates are separate from published figures.")}</p>
   <a href="/simulation?track=monza#method">${t("랩타임 계산 근거","Lap time methodology")} ↗</a> <a href="/story">${t("데이터와 분석 방식","Data and methods")} ↗</a></section>`;
 }
@@ -103,13 +113,20 @@ export const gridCss = `
 .race-question p,.race-sources p{margin:0 0 14px}
 .race-question a,.race-sources a{display:inline-block;margin-right:18px;color:var(--mint);font-weight:650}
 .race-sources{padding:16px 0 32px}
+.race-recent:not([hidden]){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-bottom:18px;margin-bottom:22px;border-bottom:1px solid var(--line)}
+.race-recent a{color:var(--mint);overflow-wrap:anywhere}
+.race-recent button,.race-screen summary{min-height:44px;cursor:pointer;line-height:1.6}
 @media(max-width:960px){
  .race-cover{display:block;padding:4px 0 14px}
  .race-cover .grid-title h1{font-size:clamp(36px,7vw,52px);margin-bottom:12px}
  .race-cover .grid-title p{max-width:54ch}
  .race-cover .grid-choices{margin:14px 0 6px}
  .race-cover #what-if{grid-template-columns:repeat(4,1fr);margin:24px 0 14px}
- .race-cover #what-if a{display:block;text-align:center;padding:10px 0;border-top-width:2px}
+ .race-cover #what-if a{display:grid;grid-template-columns:1fr;place-items:center;min-height:48px;text-align:center;padding:4px 0;border-top-width:2px}
+ .race-screen .kb-replay :is(button,select,input){min-height:44px;min-width:44px;font-size:16px}
+ .race-screen .kb-replay input{flex-basis:100%;margin:0}
+ .race-preview .race-share>*{flex:1 1 auto;justify-content:center}
+ .race-screen .race-share button{width:100%}
  .race-cover #what-if span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
  .race-cover #what-if b:before{display:none}
  .race-screen .grid-score b{font-size:clamp(14px,3.7vw,20px)}
@@ -424,8 +441,51 @@ export function gridClient() {
   const home = !!$(".grid-duel");
   const takeaway = home && $(".grid-takeaway");
   const initialQuestion = takeaway && takeaway.textContent;
+  const recentKey = "kb:last-comparison:1";
+  let showRecent, picked = false;
   if (home) {
     const stage = $(".grid-duel"), choices = all("#what-if a[data-pair]");
+    const recent = $(".race-recent");
+    showRecent = () => {
+      recent.hidden = true;
+      try {
+        const item = JSON.parse(localStorage.getItem(recentKey));
+        if (!item || typeof item.label !== "string" || typeof item.track !== "string" || !/^[\w-]+$/.test(item.track) ||
+            !Array.isArray(item.cars) || item.cars.length < 2 || item.cars.length > 3 ||
+            !item.cars.every(id => typeof id === "string" && /^[\w-]+$/.test(id))) return;
+        const p = new URLSearchParams({track:item.track,car:item.cars[0],vs:item.cars[1]});
+        if (item.cars[2]) p.set("vs2",item.cars[2]);
+        const link = el("a","",t("최근 비교 이어보기","Resume comparison")+" · "+item.label+" ↗");
+        link.href = "/simulation?"+p+"#compare";
+        recent.replaceChildren(link,btn(t("이 기기에서 지우기","Forget on this device"), () => {
+          try { localStorage.removeItem(recentKey); recent.hidden = true; }
+          catch { recent.textContent = t("기기 저장소에 접근할 수 없습니다.","Device storage unavailable."); }
+        }));
+        recent.hidden = false;
+      } catch { /* Browsing without storage is supported. */ }
+    };
+    showRecent();
+    window.addEventListener("pageshow",showRecent);
+    const daily = [
+      null,
+      [t("먼저 피트에 들어가면 왜 앞설 수 있을까요?","How can pitting first win a position?"),
+       t("상대가 낡은 타이어로 달리는 동안 새 타이어로 격차를 줄이는 전략을 언더컷이라고 합니다. 피트에서 나온 뒤 앞차에 막히면 이득이 사라질 수 있어요.","An undercut uses fresh tyres to close the gap while a rival stays out on worn tyres. Traffic after the stop can cancel that advantage."),
+       "/strategy?track=monza&challenge=1",t("피트 시점 바꿔보기","Try a different pit lap")],
+      [t("최고 속도가 높아도 한 바퀴가 느릴 수 있을까요?","Can the faster car on the straight lose the lap?"),
+       t("직선에서 번 시간보다 제동과 코너에서 잃은 시간이 크면 그렇습니다. 스파에서 두 머신의 속도 그래프를 따라가 보세요.","Time lost under braking and in corners can outweigh a straight-line advantage. Follow both speed traces at Spa."),
+       choices[1].href,t("스파에서 비교하기","Compare at Spa")],
+      [t("비가 오면 왜 제동을 일찍 시작할까요?","Why brake earlier in the wet?"),
+       t("젖은 노면에서는 타이어가 낼 수 있는 제동력이 줄어듭니다. 같은 속도로 코너에 진입하려면 더 긴 거리가 필요해요.","Wet tyres have less grip on a soaked track than slicks on a dry one. Slowing to the same corner entry speed takes more distance."),
+       "/setup?track=monza&wet=1",t("우천 셋업 살펴보기","Explore a wet setup")],
+    ];
+    const today = daily[Math.floor((Date.now()+9*3600000)/86400000)%daily.length];
+    if (today) {
+      const link = $(".race-question a");
+      $(".race-question h2").textContent = today[0];
+      $(".race-question p").textContent = today[1];
+      link.href = today[2];
+      link.textContent = today[3]+" ↗";
+    }
     let switching = false;
     for (const choice of choices) choice.onclick = async event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !window.kbHomeRace) return;
@@ -439,6 +499,7 @@ export function gridClient() {
       stage.dataset.rival = new URL(choice.href).searchParams.get("vs");
       try {
         await window.kbHomeRace(choice.href);
+        picked = true;
         for (const item of choices) item.setAttribute("aria-current", String(item === choice));
         $(".race-screen h2").textContent = choice.dataset.pair;
         $(".grid-choices .primary").href = choice.href;
@@ -1142,7 +1203,32 @@ export function gridClient() {
             : ""),
       ),
     );
-    if (home) $(".grid-duel").after(notes);
+    const selectedPair = home && $("#what-if [aria-current=true]");
+    const circuit = home ? new URL(selectedPair.href).searchParams.get("track") : url.searchParams.get("track");
+    if ((!home && location.pathname === "/simulation") || picked) {
+      try {
+        localStorage.setItem(recentKey,JSON.stringify({
+          track:circuit,cars:[car,...rivals],label:home ? selectedPair.dataset.pair : track+" · "+rows.map(r=>r.car).join(" vs ")
+        }));
+        picked = false;
+        showRecent?.();
+      } catch { /* Comparisons still work without storage. */ }
+    }
+    if (home) {
+      const refs = selectedPair.dataset.poles.split(",").map((v,i) => Number(v) || result.wecLaps?.[i]);
+      const detail = el("details","grid-reference");
+      detail.append(el("summary","",t("실측 기록과 비교","Compare with recorded laps")));
+      refs.forEach((lap,i) => {
+        if (!lap || !rows[i]) return;
+        const gap = (Math.round(rows[i].lap*1000) - Math.round(lap*1000))/1000;
+        detail.append(el("p","",rows[i].car+t(" · 실측 "," · Recorded ")+fmt(lap)+t(" · 모델 "," · Model ")+fmt(rows[i].lap)+" ("+(gap>0?"+":"")+gap.toFixed(3)+" s)"));
+      });
+      detail.append(el("p","fine",refs.some(Boolean)
+        ? t("같은 시즌과 서킷의 F1 예선 폴 또는 WEC 최고 랩이 있는 머신만 표시합니다. 모델 보정에 쓰인 기록이 포함돼 있어 차이를 예측 정확도로 해석할 수 없습니다.","Only cars with a matching F1 pole or WEC best lap are shown. Some laps informed calibration, so gaps do not measure predictive accuracy.")
+        : t("이 조합에 해당하는 실측 기록이 없습니다.","No matching recorded laps for this pairing.")));
+      notes.append(detail);
+      $(".grid-duel").after(notes);
+    }
     else {
       const jump = btn(
         t("다른 서킷에서도 빠를까요?", "Compare across circuits"),
