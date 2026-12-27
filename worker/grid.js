@@ -1,3 +1,5 @@
+import { homeMethods } from "./home-pitch.js";
+
 export function duel(lang, page) {
   const t = (k, e) => (lang === "en" ? e : k);
   return (
@@ -8,8 +10,8 @@ export function duel(lang, page) {
       "꽁보다 모터스포츠는 실제 경기 기록을 바탕으로 F1과 내구 레이스를 시뮬레이션합니다. 머신을 비교하고 셋업과 피트 전략을 직접 바꿔 보세요.",
       "Kongboda uses real race data to simulate Formula 1 and endurance racing. Compare cars, tune a setup or try a different pit strategy.",
     ) +
-    ' <a href="/story">' + t("계산 방식", "How it works") +
-    ' ↗</a></p><div class="grid-example"><div><small>' +
+    ' <a href="#how-it-works">' + t("꽁보다의 뜻과 분석 방식", "Our name and methods") +
+    ' ↓</a></p><div class="grid-example"><div><small>' +
     t("예시 대결 · 모델 예측", "EXAMPLE · MODEL PROJECTION") +
     '</small><h2>' + t("몬자", "Monza") +
     ' · F1 2027 <i>vs</i> 2026</h2></div><p>' +
@@ -28,7 +30,8 @@ export function duel(lang, page) {
     t("피트 전략", "Pit strategy") +
     '</a><a href="/racing">' +
     t("경기 일정과 결과", "Calendar & results") +
-    '</a></div><section id="what-if" class="grid-lab" data-no-translate><h2>What if</h2>' +
+    '</a></div>' + homeMethods(lang) +
+    '<section id="what-if" class="grid-lab" data-no-translate><h2>What if</h2>' +
     [
       [
         "spa-francorchamps",
@@ -94,6 +97,16 @@ export function duel(lang, page) {
 export const gridCss = `
 .grid-title p{max-width:72ch;line-height:1.65;margin:0;word-break:keep-all;text-wrap:pretty}
 .grid-title a{white-space:nowrap}
+.grid-methods{display:grid;grid-template-columns:2fr 3fr;gap:clamp(28px,6vw,94px);border-block:1px solid var(--line);padding:clamp(26px,4vw,54px) 0;scroll-margin-top:96px;line-height:1.7;word-break:keep-all;overflow-wrap:anywhere;text-wrap:pretty}
+.grid-methods h2{margin:0 0 16px;font-size:clamp(22px,2.3vw,32px);letter-spacing:-.04em;line-height:1.35}
+.grid-methods a{color:var(--mint);text-decoration:none;font-weight:650}
+.grid-methods a:hover{text-decoration:underline}
+.grid-methods p{margin:0 0 16px}
+.grid-methods dl{margin:20px 0}
+.grid-methods dl>div{display:grid;grid-template-columns:9em 1fr;gap:12px;border-top:1px solid var(--line);padding:14px 0;font-size:15px}
+.grid-methods dd{margin:0}
+@media(max-width:900px){.grid-methods{grid-template-columns:1fr}}
+@media(max-width:560px){.grid-methods dl>div{grid-template-columns:1fr;gap:3px}}
 .grid-example{display:flex;flex-wrap:wrap;align-items:end;gap:12px 40px;justify-content:space-between;margin-top:clamp(24px,4vw,48px)}
 .grid-example h2{font-size:clamp(22px,2.5vw,34px);margin:5px 0 0;letter-spacing:-.035em}
 .grid-example p{flex:1 1 320px;max-width:52ch;font-size:15px}

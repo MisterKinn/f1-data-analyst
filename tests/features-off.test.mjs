@@ -17,6 +17,11 @@ test('production home introduces the simulators before the example and keeps cal
   assert.doesNotMatch(main,/id="championships"|connect-section|id="ci"/);
   assert.match(main,/실제 경기 기록[\s\S]*예시 대결 · 모델 예측[\s\S]*몬자 · F1 2027[\s\S]*class="grid-duel"/);
   assert.match(main,/href="\/story"/);
+  assert.match(main,/href="#how-it-works"/);
+  const methods=main.match(/<section id="how-it-works"[\s\S]*?<\/section>/)[0];
+  for(const detail of ['‘꽁’과 ‘보다’','ChatGPT·Claude','실제 예선 랩','FIA 공식 문서','WEC 하이퍼카','추정값으로 표시','윙·차고·스프링'])assert.ok(methods.includes(detail),detail);
+  const english=await worker.fetch(new Request('https://kongboda.test/',{headers:{cookie:'kongboda_lang=en'}}),{});
+  assert.match(await english.text(),/What does Kongboda mean\?[\s\S]*ChatGPT or Claude[\s\S]*Al Kamel/);
   assert.match(main,/href="\/garage"/);
   assert.match(main,/id="what-if"/);
   const nav=home.html.match(/<nav id="navigation"[\s\S]*?<\/nav>/)[0];

@@ -18,8 +18,8 @@ const ROWS = [
   href: '/ai'
  },
  {
-  ko: ['공개되지 않은 값', '2026 WEC 하이퍼카 BoP는 공개되지 않았습니다. 그래서 답이 없거나, 있는 척합니다.', '알카멜 공식 타이밍의 모든 랩으로 대회별 무게·출력·에너지를 추정하고, 추정이라고 표시합니다.'],
-  en: ['Hidden numbers', 'The 2026 WEC Hypercar BoP is not published, so you get no answer, or a made-up one.', 'Every Al Kamel lap is used to estimate weight, power and energy per event, marked as an estimate.'],
+  ko: ['공개되지 않은 값', '2026 WEC 하이퍼카 BoP는 공개되지 않았습니다. 그래서 답이 없거나, 있는 척합니다.', 'WEC 하이퍼카의 성능 균형(BoP)은 알카멜 공식 랩 기록으로 분석합니다. 대회별 무게·출력·에너지는 추정값으로 표시합니다.'],
+  en: ['Hidden numbers', 'The 2026 WEC Hypercar BoP is not published, so you get no answer, or a made-up one.', 'For WEC Hypercar Balance of Performance (BoP), we use official Al Kamel lap times to estimate weight, power and energy at each event. We label these figures as estimates.'],
   href: '/bop'
  },
  {
@@ -28,6 +28,22 @@ const ROWS = [
   href: '/setup'
  }
 ];
+
+export function homeMethods(lang = 'ko') {
+ const t = (ko, en) => lang === 'en' ? en : ko;
+ const methods = ROWS.map(row => {
+  const [topic, , method] = t(row.ko, row.en);
+  return `<div><dt><a href="${row.href}">${esc(topic)} ↗</a></dt><dd>${esc(method)}</dd></div>`;
+ }).join('');
+ return `<section id="how-it-works" class="grid-methods" data-no-translate>
+ <div><h2>${t('꽁보다, 무슨 뜻인가요?', 'What does Kongboda mean?')}</h2>
+ <p>${t('‘꽁’과 ‘보다’를 합친 이름입니다. 기록을 찾고 숫자를 비교하는 수고는 저희가 덜어 드릴게요. 레이스를 읽는 감을 ‘꽁’으로 얻어 가세요.', 'The name joins two Korean words. Kong suggests getting something effortlessly. We do the work of finding and comparing race data.')}</p>
+ <p>${t('‘보다’에는 알수록 더 잘 보인다는 뜻을 담았습니다. 랩타임이 줄어든 구간을 짚어 보면, 왜 그때 피트에 들어갔는지도 궁금해지니까요.', 'Boda means “to see”. Once you spot where a driver gained time, you may start to wonder why the team chose that lap to pit.')}</p>
+ <a href="/story">${t('꽁보다 이야기', 'Our story')} ↗</a></div>
+ <div><h2>${t('ChatGPT·Claude에 그냥 물어봐도 되나요?', 'Can I just ask ChatGPT or Claude?')}</h2>
+ <p>${t('네. 꽁보다를 연결하면 AI가 답을 낼 때 시뮬레이터와 공식 자료를 활용할 수 있습니다. 어떤 조건으로 계산했고 어디서 나온 값인지 함께 확인해 보세요.', 'Yes. Connect Kongboda so your assistant can use the simulators and official sources. You can check the assumptions and records behind an answer.')}</p>
+ <dl>${methods}</dl><a href="/ai">${t('내 AI에 꽁보다 연결하기', 'Connect your AI')} ↗</a></div></section>`;
+}
 
 export function homeHero(lang = 'ko') {
  const t = (ko, en) => (lang === 'en' ? en : ko);
