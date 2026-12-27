@@ -14,15 +14,15 @@ export function duel(lang, page) {
     ' ↓</a></p><div class="grid-example"><div><small>' +
     t("예시 대결 · 모델 예측", "EXAMPLE · MODEL PROJECTION") +
     '</small><h2>' + t("몬자", "Monza") +
-    ' · F1 2027 <i>vs</i> 2026</h2></div><p>' +
-    t("한 랩을 재생하고 긴 직선과 첫 코너에서 두 머신의 간격이 어떻게 달라지는지 살펴보세요.",
-      "Play a lap and watch how the gap changes down the main straight and into the first corner.") +
-    ' <a href="#what-if">' + t("다른 대결 보기", "More matchups") +
-    ' ↓</a></p></div></section><div class="grid-duel">' +
-    page +
-    '</div><div class="grid-links" data-no-translate><a class="button primary" href="/simulation?track=monza&car=2027&vs=2026#compare">' +
+    ' · F1 2027 <i>vs</i> 2026</h2><p class="grid-takeaway">' +
+    t("세 구간 중 어디에서 가장 큰 차이가 날까요?",
+      "Which of the three sectors makes the biggest difference?") +
+    '</p></div><div class="grid-choices"><a class="button primary" href="/simulation?track=monza&car=2027&vs=2026#compare">' +
     t("머신 바꿔 보기", "Change cars") +
-    ' ↗</a><a href="/garage">' +
+    ' ↗</a><a href="#what-if">' + t("다른 대결 보기", "More matchups") +
+    ' ↓</a></div></div></section><div class="grid-duel">' +
+    page +
+    '</div><div class="grid-links" data-no-translate><a href="/garage">' +
     t("머신 설계 · 고스트 레이스", "Garage · Ghost race") +
     ' ↗</a><a href="/setup?track=monza&wet=1">' +
     t("웻 셋업", "Wet setup") +
@@ -109,12 +109,14 @@ export const gridCss = `
 @media(max-width:560px){.grid-methods dl>div{grid-template-columns:1fr;gap:3px}}
 .grid-example{display:flex;flex-wrap:wrap;align-items:end;gap:12px 40px;justify-content:space-between;margin-top:clamp(24px,4vw,48px)}
 .grid-example h2{font-size:clamp(22px,2.5vw,34px);margin:5px 0 0;letter-spacing:-.035em}
-.grid-example p{flex:1 1 320px;max-width:52ch;font-size:15px}
+.grid-example .grid-takeaway{margin-top:6px;font-size:15px;font-variant-numeric:tabular-nums}
+.grid-choices{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px;font-size:15px}
+.grid-choices a{display:inline-flex;align-items:center;min-height:44px}
 .grid-lab,.grid-notes{margin:24px 0;max-width:100%;line-height:1.65;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .grid-lab h2,.grid-notes h2{font-size:clamp(21px,3vw,32px);letter-spacing:-.035em;margin:0 0 14px}
 .grid-lab summary,.grid-notes summary{font-weight:700;cursor:pointer;padding:12px 0}
 .grid-row{display:grid;grid-template-columns:minmax(95px,20%) 1fr auto;align-items:center;gap:16px;padding:15px 0;border-top:1px solid var(--line);text-decoration:none;color:inherit}
-a.grid-row:hover,.grid-lab a:hover,.grid-title a,.grid-notes a{color:var(--mint)}
+a.grid-row:hover,.grid-lab a:hover,.grid-title a:not(.button),.grid-notes a{color:var(--mint)}
 .grid-notes{border-block:1px solid var(--line);padding:16px 0}
 .grid-notes p,.grid-lab p{margin:6px 0 12px}
 .grid-list{max-height:420px;overflow:auto;overscroll-behavior:contain}
@@ -411,6 +413,8 @@ export function gridClient() {
     );
   }
   const home = !!$(".grid-duel");
+  const takeaway = home && $(".grid-takeaway");
+  const initialQuestion = takeaway && takeaway.textContent;
   const colors = ["#13bb9d", "#fa7351", "#9483ff"];
   const fmt = (x) =>
     Math.floor(x / 60) + ":" + (x % 60).toFixed(3).padStart(6, "0");
@@ -880,6 +884,7 @@ export function gridClient() {
         );
       actions.before(notes);
     }
+    if (takeaway) takeaway.textContent = initialQuestion;
     if (rows.length < 2) return;
     const board = el("section", "grid-score"),
       rank = rows.map((_, i) => i).sort((i, j) => rows[i].lap - rows[j].lap);
@@ -924,6 +929,14 @@ export function gridClient() {
       const best = Math.max(...diff),
         i = diff.indexOf(best);
       if (best > 0.0005) {
+        if (takeaway && gap >= 0.0005) {
+          takeaway.textContent = t(
+            a.car + " · 한 랩에서 " + gap.toFixed(3) + "초 앞섰고, " + (i + 1) +
+              "구간(S" + (i + 1) + ")에서 " + best.toFixed(3) + "초를 벌었습니다.",
+            a.car + " leads by a projected " + gap.toFixed(3) + " s, gaining " +
+              best.toFixed(3) + " s in sector " + (i + 1) + " alone.",
+          );
+        }
         const splits = el("div", "grid-splits");
         diff.forEach((x, j) => {
           const mark = el(
