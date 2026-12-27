@@ -1376,14 +1376,19 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
   // track switch without a page reload (first-view job, stage 4): fetch the new page (the server draws it from the stored view), swap
   // only the simulator part, end this run (worker, document listener, page enhancements) and start the page script on the new part
   const life = typeof AbortController === 'function' ? new AbortController() : null, on = life ? {signal: life.signal} : false;
-  const go = (url, push) => fetch(url, {credentials: 'same-origin'}).then(r => r.ok ? r.text() : Promise.reject()).then(html => {
+  const go = (url, push, matchup = false) => fetch(url, {credentials: 'same-origin'}).then(r => r.ok ? r.text() : Promise.reject()).then(html => {
     const doc = new DOMParser().parseFromString(html, 'text/html'), next = doc.querySelector('[data-ls-page]'), cur = document.querySelector('[data-ls-page]'), script = next && next.querySelector('script[src*="/assets/lapsim.js"]');
     if (!next || !cur || !script) throw 0;
     document.dispatchEvent(new CustomEvent('kb-sim-teardown')); if (life) life.abort(); if (W) W.terminate();
-    const y = scrollY; script.remove(); cur.replaceWith(document.importNode(next, true)); document.title = doc.title || document.title; if (push) history.pushState({kbLapsim: 1}, '', url); window.kbResult=null; window.gridFrame=window.gridReset=null; scrollTo(0, y);
+    const y = scrollY; script.remove(); cur.replaceWith(document.importNode(next, true)); if (!matchup) document.title = doc.title || document.title; if (push) history.pushState({kbLapsim: 1}, '', url); window.kbResult=null; window.gridFrame=window.gridReset=null; scrollTo(0, y);
     const s = document.createElement('script'); s.src = script.src; s.onload = () => { (window.kbSimReinit || []).forEach(f => { try { f(); } catch (e) {} }); const t = document.querySelector('select[name="track"]'); if (t && push && t.offsetHeight) t.focus(); };
-    document.querySelector('[data-ls-page]').append(s);
-  }).catch(() => { location.href = url; });
+    return new Promise((resolve, reject) => {
+      s.addEventListener('load', resolve);
+      s.onerror = () => reject(new Error('Simulator script unavailable'));
+      document.querySelector('[data-ls-page]').append(s);
+    });
+  }).catch(error => { if (matchup) throw error; location.href = url; });
+  if (document.querySelector('.grid-duel')) window.kbHomeRace = url => go(url, false, true);
   window.kbLapsimGo = form => {
     const p=new URLSearchParams(new FormData(form)); p.set('car',state.carId);p.set('evo','0');
     for(const key of ['vs','vs2','weather'])if(new URLSearchParams(location.search).has(key))p.set(key,new URLSearchParams(location.search).get(key));

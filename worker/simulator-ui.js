@@ -272,7 +272,7 @@ export function simulatorUiClient(CORNER_NAMES) {
   bar.append(...Object.values(panels)); hero.after(bar);
   const home=!!$('.grid-duel'), params=new URLSearchParams(location.search);
   for(const [key,id] of [['vs','compare'],['vs2','compare2']]){
-    const val=home?(key==='vs'?'2026':''):params.get(key);
+    const val=home?(key==='vs'?($('.grid-duel').dataset.rival || '2026'):''):params.get(key);
     if(val&&[...q(id).options].some(o=>o.value===val))q(id).value=val;
   }
   let comparing=home||!!params.get('vs');

@@ -1,98 +1,51 @@
 import { homeMethods } from "./home-pitch.js";
 
 export function duel(lang, page) {
-  const t = (k, e) => (lang === "en" ? e : k);
-  return (
-    '<section class="grid-title" data-no-translate><h1>' +
-    t("한 랩의 차이는 어디서 날까요?", "Where is a lap won?") +
-    "</h1><p>" +
-    t(
-      "꽁보다 모터스포츠는 실제 경기 기록을 바탕으로 F1과 내구 레이스를 시뮬레이션합니다. 머신을 비교하고 셋업과 피트 전략을 직접 바꿔 보세요.",
-      "Kongboda uses real race data to simulate Formula 1 and endurance racing. Compare cars, tune a setup or try a different pit strategy.",
-    ) +
-    ' <a href="#how-it-works">' + t("꽁보다의 뜻과 분석 방식", "Our name and methods") +
-    ' ↓</a></p><div class="grid-example"><div><small>' +
-    t("예시 대결 · 모델 예측", "EXAMPLE · MODEL PROJECTION") +
-    '</small><h2>' + t("몬자", "Monza") +
-    ' · F1 2027 <i>vs</i> 2026</h2><p class="grid-takeaway">' +
-    t("세 구간 중 어디에서 가장 큰 차이가 날까요?",
-      "Which of the three sectors makes the biggest difference?") +
-    '</p></div><div class="grid-choices"><a class="button primary" href="/simulation?track=monza&car=2027&vs=2026#compare">' +
-    t("머신 바꿔 보기", "Change cars") +
-    ' ↗</a><a href="#what-if">' + t("다른 대결 보기", "More matchups") +
-    ' ↓</a></div></div></section><div class="grid-duel">' +
-    page +
-    '</div><div class="grid-links" data-no-translate><a href="/garage">' +
-    t("머신 설계 · 고스트 레이스", "Garage · Ghost race") +
-    ' ↗</a><a href="/setup?track=monza&wet=1">' +
-    t("웻 셋업", "Wet setup") +
-    '</a><a href="/strategy?track=monza">' +
-    t("피트 전략", "Pit strategy") +
-    '</a><a href="/racing">' +
-    t("경기 일정과 결과", "Calendar & results") +
-    '</a></div>' + homeMethods(lang) +
-    '<section id="what-if" class="grid-lab" data-no-translate><h2>What if</h2>' +
-    [
-      [
-        "spa-francorchamps",
-        "2026",
-        "wec-lmh",
-        "Spa",
-        t(
-          "F1과 르망 하이퍼카가 함께 달린다면?",
-          "F1 against a Le Mans Hypercar",
-        ),
-      ],
-      [
-        "monte-carlo",
-        "2025",
-        "2026",
-        "Monaco",
-        t(
-          "좁은 시가지에서 2025년과 2026년 F1이 만난다면?",
-          "F1 2025 against 2026 on city streets",
-        ),
-      ],
-      [
-        "monza",
-        "2025",
-        "2026",
-        "Monza",
-        t(
-          "같은 두 머신이 긴 직선에서 다시 만난다면?",
-          "The same cars on long straights",
-        ),
-      ],
-      [
-        "le-mans",
-        "wec-lmh",
-        "wec-lmdh",
-        "Le Mans",
-        t("LMH와 LMDh 중 한 랩이 빠른 쪽은?", "LMH or LMDh over one lap?"),
-      ],
-    ]
-      .map(
-        ([id, a, b, name, title]) =>
-          '<a class="grid-row" href="/simulation?track=' +
-          id +
-          "&car=" +
-          a +
-          "&vs=" +
-          b +
-          '&weather=25,35,50,1013,0,0#compare"><b>' +
-          name +
-          "</b><span>" +
-          title +
-          "</span>↗</a>",
-      )
-      .join("") +
-    '<a class="grid-row" href="/strategy?track=monza&challenge=1"><b>Monza</b><span>' +
-    t(
-      "피트 전략 도전 · 모델 최적 기록에 얼마나 가까울까요?",
-      "Pit challenge · How close can you get to the model optimum?",
-    ) +
-    "</span>↗</a></section>"
-  );
+  const t = (k, e) => lang === "en" ? e : k;
+  const races = [
+    ["monza","2027","2026","몬자","Monza","F1 2027 vs 2026","2027년 F1은 얼마나 빨라질까?","How quick could a 2027 F1 car be?"],
+    ["spa-francorchamps","2026","wec-lmh","스파","Spa","F1 2026 vs LMH","F1과 르망 하이퍼카가 맞붙으면?","F1 against a Le Mans Hypercar?"],
+    ["monte-carlo","2025","2026","모나코","Monaco","F1 2025 vs 2026","좁은 시가지에선 어느 차가 유리할까?","Which car suits tight city streets?"],
+    ["le-mans","wec-lmh","wec-lmdh","르망","Le Mans","LMH vs LMDh","두 하이퍼카의 차이는 어디서 날까?","Where do the Hypercars gain time?"],
+  ];
+  const link = ([track,car,vs]) => `/simulation?track=${track}&car=${car}&vs=${vs}#compare`;
+  const choices = races.map((r,i) => `<a href="${link(r)}" data-pair="${t(r[3],r[4])} · ${r[5]}" aria-current="${!i}"><b>${t(r[3],r[4])}</b><span>${t(r[6],r[7])}</span></a>`).join("");
+  const guides = [
+    ["LapSim","/simulation","어떤 머신이 더 빠를까?","Which car is quicker?","랩타임과 구간별 속도","Lap times and speed traces"],
+    ["StrategySim","/strategy?track=monza&challenge=1","지금 피트에 들어갈까?","Should I pit now?","타이어 교체 시점별 완주 시간","Race time by pit window"],
+    ["SetupSim","/setup?track=monza&wet=1","비가 오면 무엇을 바꿀까?","What changes in the rain?","윙 각도와 차고 조절","Wing and ride height adjustments"],
+    ["BoPSim","/bop","제조사별 성능은 어떻게 맞출까?","How are manufacturers balanced?","무게와 출력에 따른 기록 변화","Weight and power effects"],
+    ["Garage","/garage","내가 만든 머신으로 달린다면?","How fast is my own design?","머신 설계와 고스트 레이스","Car design and ghost races"],
+    ["Racing","/racing","다음 경기는 언제일까?","When is the next race?","경기 일정과 결과","Calendar and results"],
+  ].map(([name,path,k,e,ko,en])=>`<a href="${path}"><small>${name}</small><strong>${t(k,e)} ↗</strong><span>${t(ko,en)}</span></a>`).join("");
+  return `<div class="race-cover" data-no-translate>
+    <section class="grid-title">
+      <h1>${t("알고 보면,<br>더 재밌는 레이스.","See more<br>in every lap.")}</h1>
+      <p>${t("꽁보다는 실제 경기 기록을 바탕으로 F1과 내구 레이스를 시뮬레이션합니다. 두 머신이 어디서 시간을 벌었는지 한 바퀴를 따라가 보세요.","Kongboda simulates Formula 1 and endurance racing using real race data. Follow two cars around a lap to see where each gains time.")}</p>
+      <div class="grid-choices"><a class="button primary" href="${link(races[0])}">${t("직접 비교하기","Compare cars")} ↗</a><a href="/ai">${t("내 AI에 연결하기","Connect your AI")} ↗</a></div>
+      <a href="#how-it-works">${t("꽁보다의 뜻과 분석 방식","Our name and methods")} ↓</a>
+    </section>
+    <div role="group" id="what-if" aria-label="${t("대결 선택","Choose a matchup")}">${choices}</div>
+    <section class="race-screen">
+      <small>${t("예시 대결 · 모델 예측","EXAMPLE · MODEL PROJECTION")}</small>
+      <h2>${t("몬자","Monza")} · F1 2027 vs 2026</h2>
+      <p class="grid-takeaway" role="status">${t("두 머신의 랩타임을 계산하고 있습니다…","Calculating both laps…")}</p>
+      <div class="grid-duel">${page}</div>
+    </section>
+  </div>
+  <div class="race-guide" data-no-translate>
+    <h2>${t("어떤 장면이 궁금하세요?","What caught your eye?")}</h2>
+    <div class="race-tools">${guides}</div>
+    <section class="race-question">
+      <div><small>${t("꽁보다 AI · 질문 예시","KONGBODA AI · EXAMPLE")}</small>
+      <h2>${t("몬자에서는 왜 리어 윙을 얇게 쓸까요?","Why run a flatter rear wing at Monza?")}</h2></div>
+      <div><p>${t("리어 윙을 눕히면 공기 저항이 줄어 직선에서 더 빨라집니다. 대신 차를 노면으로 누르는 힘도 약해져 코너에서는 손해를 볼 수 있어요. 긴 직선이 많은 몬자에서는 직선에서 버는 시간이 더 클 수 있습니다.","A flatter wing reduces drag on the straights but produces less downforce in corners. At Monza, the long straights can make the time saved there worth the loss in the turns.")}</p>
+      <a href="/setup?track=monza">${t("몬자 셋업 살펴보기","Explore Monza setup")} ↗</a> <a href="/ai">${t("내 AI로 질문하기","Ask your AI")} ↗</a></div>
+    </section>
+  </div>${homeMethods(lang)}
+  <section class="race-sources" data-no-translate><h2>${t("기록을 읽을 때","Reading the numbers")}</h2>
+  <p>${t("위 대결은 실제 경기 결과가 아닙니다. 실제 예선 기록으로 보정한 모델의 예측이며, 노면 온도와 타이어 등 주행 조건에 따라 달라집니다. WEC 성능 균형 추정값은 공식 발표 수치와 구분해 보세요.","These matchups are model projections calibrated against qualifying laps. Track temperature and tyres can change the result. WEC balance estimates are separate from published figures.")}</p>
+  <a href="/simulation?track=monza#method">${t("랩타임 계산 근거","Lap time methodology")} ↗</a> <a href="/story">${t("데이터와 분석 방식","Data and methods")} ↗</a></section>`;
 }
 export const gridCss = `
 .grid-title p{max-width:72ch;line-height:1.65;margin:0;word-break:keep-all;text-wrap:pretty}
@@ -107,9 +60,58 @@ export const gridCss = `
 .grid-methods dd{margin:0}
 @media(max-width:900px){.grid-methods{grid-template-columns:1fr}}
 @media(max-width:560px){.grid-methods dl>div{grid-template-columns:1fr;gap:3px}}
-.grid-example{display:flex;flex-wrap:wrap;align-items:end;gap:12px 40px;justify-content:space-between;margin-top:clamp(24px,4vw,48px)}
-.grid-example h2{font-size:clamp(22px,2.5vw,34px);margin:5px 0 0;letter-spacing:-.035em}
-.grid-example .grid-takeaway{margin-top:6px;font-size:15px;font-variant-numeric:tabular-nums}
+.race-cover,.race-guide,.race-sources{word-break:keep-all;overflow-wrap:anywhere;line-height:1.6}
+.race-cover{display:grid;grid-template-columns:38% minmax(0,1fr);column-gap:6%;align-items:start;grid-template-rows:auto 1fr;padding:22px 0 32px}
+.race-cover .grid-title h1{font-size:clamp(38px,4.5vw,68px);line-height:1.13;margin-bottom:22px}
+.race-cover .grid-title p{font-size:clamp(16px,1.35vw,20px);max-width:36ch}
+.race-cover .grid-title>a{font-size:14px}
+.race-cover .grid-choices{margin:22px 0 10px}
+.race-cover #what-if{margin-top:32px;display:grid;grid-column:1;gap:0}
+.race-cover #what-if a{display:grid;grid-template-columns:5em 1fr;align-items:center;padding:18px 8px;text-decoration:none;color:inherit;border-top:1px solid var(--line);font-size:16px}
+.race-cover #what-if a[aria-current=true],.race-cover #what-if a:hover{color:var(--mint);border-color:var(--mint)}
+.race-cover #what-if b:before{content:"";display:inline-block;width:6px;height:6px;margin-right:10px;border:1px solid;border-radius:50%}
+.race-cover #what-if [aria-current=true] b:before{background:currentColor}
+.race-screen{grid-area:1/2/3/3;min-width:0}
+.race-screen>small,.race-guide small{color:var(--mint);font-weight:700;letter-spacing:.045em}
+.race-screen h2,.race-guide h2,.race-sources h2{font-size:clamp(24px,2.35vw,36px);letter-spacing:-.04em;line-height:1.26;margin:6px 0 10px}
+.grid-takeaway{font-variant-numeric:tabular-nums;margin:0 0 14px;min-height:1.6em}
+.race-screen .grid-duel .ls-stage{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px 0}
+.race-screen .grid-duel .ls-readout{display:contents}
+.race-screen .grid-duel .grid-score{display:grid;grid-template-columns:1fr 1fr;grid-row:1;gap:6px 16px;margin:0}
+.race-screen .grid-score>div:not(.grid-ribbon){margin:0;padding-left:10px;display:block;font-size:14px}
+.race-screen .grid-score b{font:700 clamp(17px,1.65vw,26px)/1.45 ui-monospace,monospace;letter-spacing:-.055em}
+.race-screen .grid-score :is(small,.grid-ribbon){grid-column:1/-1;margin:0;min-height:0}
+.race-screen .grid-duel .ls-map{max-height:32vh}
+.race-screen .grid-notes{margin:12px 0 0;font-size:14px}
+.race-screen .grid-insight p{margin:6px 0}
+.race-screen .grid-duel[aria-busy=true]{opacity:.4;pointer-events:none}
+.race-guide{border-top:1px solid var(--line);padding:38px 0}
+.race-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:4%;margin:28px 0 44px}
+.race-tools a{border-top:1px solid var(--line);padding:20px 0;display:grid;gap:4px;text-decoration:none;color:inherit}
+.race-tools a:hover strong{color:var(--mint)}
+.race-tools strong{font-size:clamp(17px,1.45vw,22px);letter-spacing:-.035em}
+.race-tools span{font-size:15px}
+.race-question{display:grid;grid-template-columns:2fr 3fr;gap:6vw;border-top:1px solid var(--line);padding-top:42px}
+.race-question p,.race-sources p{margin:0 0 14px}
+.race-question a,.race-sources a{display:inline-block;margin-right:18px;color:var(--mint);font-weight:650}
+.race-sources{padding:16px 0 32px}
+@media(max-width:960px){
+ .race-cover{display:block;padding:4px 0 14px}
+ .race-cover .grid-title h1{font-size:clamp(36px,7vw,52px);margin-bottom:12px}
+ .race-cover .grid-title p{max-width:54ch}
+ .race-cover .grid-choices{margin:14px 0 6px}
+ .race-cover #what-if{grid-template-columns:repeat(4,1fr);margin:24px 0 14px}
+ .race-cover #what-if a{display:block;text-align:center;padding:10px 0;border-top-width:2px}
+ .race-cover #what-if span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .race-cover #what-if b:before{display:none}
+ .race-screen .grid-score b{font-size:clamp(14px,3.7vw,20px)}
+ .race-screen .grid-duel .grid-score{gap:6px}
+ .race-question,.race-tools{grid-template-columns:1fr;gap:0}
+ .race-tools a{grid-template-columns:7em 1fr;padding:14px 0;align-items:baseline}
+ .race-tools span{grid-column:2}
+ .race-guide{padding:22px 0}
+}
+@media(max-width:480px){.race-tools a{display:block}.race-tools strong{display:block}.race-cover .grid-choices{gap:10px;font-size:14px}.race-screen .grid-score b{overflow-wrap:normal;white-space:normal}}
 .grid-choices{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px;font-size:15px}
 .grid-choices a{display:inline-flex;align-items:center;min-height:44px}
 .grid-lab,.grid-notes{margin:24px 0;max-width:100%;line-height:1.65;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -133,11 +135,10 @@ html:not([data-view=pc]) .display-toggle{display:none!important}
 .grid-title h1{font-size:clamp(26px,4.5vw,62px);letter-spacing:-.05em;line-height:1.2;margin:0 0 14px;word-break:keep-all;text-wrap:balance}
 .grid-title i{font-size:.55em}
 .grid-duel [data-ls-page]>:not(.ls-stage),.grid-duel .ls-readout>:not(.grid-score),.grid-duel figure>:not(.ls-zoombox,.kb-replay),.grid-duel .kb-sim-tabs,main .ls-panel[hidden],.grid-strategy [hidden],.ls-stage+a[hidden]{display:none!important}
-.grid-duel .ls-readout:not(:has(.grid-score)) :is(.ls-lap,.ls-label){display:block!important}
+.race-screen .grid-duel .ls-stage:not(:has(.grid-score))::before{content:"";display:block;height:114px;background:linear-gradient(var(--line),var(--line)) left 90%/100% 6px no-repeat;border-inline-start:3px solid var(--line)}
 .grid-duel .ls-stage{border-block:1px solid var(--line);padding:24px 0}
 .grid-duel .ls-map{max-height:39vh}
-.grid-links,.grid-actions,.grid-corners,.grid-strategy form,.grid-strategy fieldset:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:12px}
-.grid-links{margin:24px 0;gap:22px;font-weight:650}
+.grid-actions,.grid-corners,.grid-strategy form,.grid-strategy fieldset:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 .grid-score{min-width:0;line-height:1.5;margin-block:16px}
 .grid-score>div:not(.grid-ribbon){border-left:4px solid var(--team);padding-left:14px;margin-bottom:14px}
 .grid-score b{display:block;font-size:clamp(22px,2.1vw,34px);letter-spacing:-.04em}
@@ -415,6 +416,36 @@ export function gridClient() {
   const home = !!$(".grid-duel");
   const takeaway = home && $(".grid-takeaway");
   const initialQuestion = takeaway && takeaway.textContent;
+  if (home) {
+    const stage = $(".grid-duel"), choices = all("#what-if a[data-pair]");
+    let switching = false;
+    for (const choice of choices) choice.onclick = async event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !window.kbHomeRace) return;
+      event.preventDefault();
+      if (switching || choice.getAttribute("aria-current") === "true") return;
+      switching = true;
+      stage.setAttribute("aria-busy", "true");
+      stage.inert = true;
+      $(".race-screen .grid-notes")?.remove();
+      takeaway.textContent = choice.dataset.pair + " · " + initialQuestion;
+      stage.dataset.rival = new URL(choice.href).searchParams.get("vs");
+      try {
+        await window.kbHomeRace(choice.href);
+        for (const item of choices) item.setAttribute("aria-current", String(item === choice));
+        $(".race-screen h2").textContent = choice.dataset.pair;
+        $(".grid-choices .primary").href = choice.href;
+      } catch {
+        takeaway.textContent = t("대결을 불러오지 못했습니다. ", "Could not load this matchup. ");
+        const retry = el("a", "", t("비교 화면 열기", "Open comparison"));
+        retry.href = choice.href;
+        takeaway.append(retry);
+      } finally {
+        stage.inert = false;
+        stage.removeAttribute("aria-busy");
+        switching = false;
+      }
+    };
+  }
   const colors = ["#13bb9d", "#fa7351", "#9483ff"];
   const fmt = (x) =>
     Math.floor(x / 60) + ":" + (x % 60).toFixed(3).padStart(6, "0");
@@ -884,8 +915,10 @@ export function gridClient() {
         );
       actions.before(notes);
     }
-    if (takeaway) takeaway.textContent = initialQuestion;
-    if (rows.length < 2) return;
+    if (rows.length < 2) {
+      if (takeaway) takeaway.textContent = t("이 조건에서 두 머신을 비교할 수 없습니다.", "Comparison unavailable under these conditions.");
+      return;
+    }
     const board = el("section", "grid-score"),
       rank = rows.map((_, i) => i).sort((i, j) => rows[i].lap - rows[j].lap);
     for (const i of rank) {
@@ -923,7 +956,8 @@ export function gridClient() {
             a.car + " was " + gap.toFixed(3) + " s quicker than " + b.car + ".",
           );
     const insight = el("div", "grid-insight");
-    insight.append(el("b", "", lead));
+    if (!home) insight.append(el("b", "", lead));
+    if (takeaway) takeaway.textContent = lead;
     if (a.sectors?.length && a.sectors.length === b.sectors?.length) {
       const diff = a.sectors.map((x, i) => b.sectors[i] - x);
       const best = Math.max(...diff),
@@ -931,7 +965,7 @@ export function gridClient() {
       if (best > 0.0005) {
         if (takeaway && gap >= 0.0005) {
           takeaway.textContent = t(
-            a.car + " · 한 랩에서 " + gap.toFixed(3) + "초 앞섰고, " + (i + 1) +
+            (/^\d{4}/.test(a.car) ? "F1 " : "") + a.car + " · 한 랩에서 " + gap.toFixed(3) + "초 앞섰고, " + (i + 1) +
               "구간(S" + (i + 1) + ")에서 " + best.toFixed(3) + "초를 벌었습니다.",
             a.car + " leads by a projected " + gap.toFixed(3) + " s, gaining " +
               best.toFixed(3) + " s in sector " + (i + 1) + " alone.",

@@ -18,7 +18,10 @@ test('production home introduces the simulators before the example and keeps cal
   assert.match(main,/실제 경기 기록[\s\S]*예시 대결 · 모델 예측[\s\S]*몬자 · F1 2027[\s\S]*class="grid-duel"/);
   assert.match(main,/href="\/story"/);
   assert.match(main,/href="#how-it-works"/);
-  assert.match(main,/class="grid-takeaway"[\s\S]*?href="\/simulation\?track=monza&car=2027&vs=2026#compare">머신 바꿔 보기[\s\S]*?href="#what-if"[\s\S]*?class="grid-duel"/);
+  assert.match(main,/알고 보면,[\s\S]*?href="\/simulation\?track=monza&car=2027&vs=2026#compare">직접 비교하기[\s\S]*?id="what-if"[\s\S]*?class="grid-takeaway"[\s\S]*?class="grid-duel"/);
+  assert.equal((main.match(/data-pair="/g)||[]).length,4);
+  assert.match(main,/스파[\s\S]*모나코[\s\S]*르망/);
+  assert.match(main,/어떤 장면이 궁금하세요[\s\S]*리어 윙[\s\S]*기록을 읽을 때/);
   const methods=main.match(/<section id="how-it-works"[\s\S]*?<\/section>/)[0];
   for(const detail of ['‘꽁’과 ‘보다’','ChatGPT·Claude','실제 예선 랩','FIA 공식 문서','WEC 하이퍼카','추정값으로 표시','윙·차고·스프링'])assert.ok(methods.includes(detail),detail);
   const english=await worker.fetch(new Request('https://kongboda.test/',{headers:{cookie:'kongboda_lang=en'}}),{});
