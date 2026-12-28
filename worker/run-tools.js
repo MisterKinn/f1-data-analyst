@@ -420,7 +420,7 @@ function runClient(config) {
     const params = new URLSearchParams({ track: id, car: r.car });
     ids.slice(1, 3).forEach((v, i) => params.set(i ? "vs2" : "vs", v));
     if (r.weather) params.set("weather", r.weather);
-    if (r.partial) {
+    if (r.partial || r.modified) {
       box.replaceChildren(
         el(
           "p",

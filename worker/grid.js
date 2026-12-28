@@ -60,6 +60,25 @@ export function duel(lang, page) {
   <a href="/simulation?track=monza#method">${t("랩타임 계산 근거","Lap time methodology")} ↗</a> <a href="/story">${t("데이터와 분석 방식","Data and methods")} ↗</a></section>`;
 }
 export const gridCss = `
+.lap-review,.lap-recap{border-top:1px solid var(--line);padding:4px 0}
+.lap-recap{padding-top:16px}
+.lap-review summary{min-height:44px;box-sizing:border-box}
+.lap-charts{display:grid;grid-template-columns:1fr 2fr;align-items:center;gap:8px}
+.lap-charts canvas{width:100%;min-width:0;background:#0b1417;border-radius:10px}
+.lap-charts canvas:only-child{grid-column:1/-1}
+.lap-charts canvas:last-child{cursor:crosshair}
+.lap-review input[type=range]{width:100%;margin:0;height:40px;accent-color:var(--mint)}
+.lap-values,.lap-probe{display:flex;gap:8px 20px;flex-wrap:wrap;align-items:center;font-variant-numeric:tabular-nums}
+.lap-values span{padding-left:8px}
+.lap-review .lap-sectors{width:100%;min-width:0;font-size:clamp(12px,2vw,16px)}
+.lap-review .lap-sectors :is(td,th){text-align:right;padding:8px 2px}
+.lap-review .lap-sectors :first-child{text-align:left}
+.lap-probe{justify-content:space-between}
+.lap-probes{margin-block:12px}
+.lap-axis{position:relative;height:10px;background:var(--line);margin:6px 0 14px}
+.lap-axis:after{content:"";position:absolute;left:50%;height:14px;top:-2px;border-left:1px solid currentColor}
+.lap-axis i{position:absolute;height:100%}
+@media(max-width:600px){.lap-charts{grid-template-columns:1fr}.lap-charts canvas:first-child:not(:only-child){height:135px;object-fit:contain}.lap-values{display:grid;font-size:14px}}
 .grid-title p{max-width:72ch;line-height:1.65;margin:0;word-break:keep-all;text-wrap:pretty}
 .grid-title a{white-space:nowrap}
 .grid-methods{display:grid;grid-template-columns:2fr 3fr;gap:clamp(28px,6vw,94px);border-block:1px solid var(--line);padding:clamp(26px,4vw,54px) 0;scroll-margin-top:96px;line-height:1.7;word-break:keep-all;overflow-wrap:anywhere;text-wrap:pretty}
@@ -232,7 +251,7 @@ main.kb-cmp-view .kb-car{fill:#13bb9d!important}
 
 @media(max-width:900px){.grid-duel .ls-stage{gap:0}.grid-duel .ls-readout{grid-row:1}.grid-score>div:not(.grid-ribbon){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}.grid-links{gap:16px}.grid-duel .ls-map{max-height:32vh}.ls-stage,.ls-stage>*{min-width:0}.grid-strategy fieldset:not([hidden]){width:100%}}
 `;
-export function gridClient() {
+export function gridClient(lapReview, sectorTrace) {
   const $ = (s) => document.querySelector(s),
     all = (s) => [...document.querySelectorAll(s)];
   const t = (ko, en) => (document.documentElement.lang === "en" ? en : ko);
@@ -523,7 +542,7 @@ export function gridClient() {
   }
   const colors = ["#13bb9d", "#fa7351", "#9483ff"];
   // Match the replay's path order and the 60 distance intervals on its timing strip.
-  function racePoster(title, rows, rank, bands) {
+  function racePoster(title, rows, rank, bands, qr) {
     const canvas = el("canvas");
     canvas.width = canvas.height = 1200;
     const c = canvas.getContext("2d");
@@ -547,15 +566,15 @@ export function gridClient() {
     c.textAlign = "right";
     text(pair || "",1136,231,36,muted,490,true);
     c.textAlign = "left";
-    const paths = all(".grid-duel svg.ls-map g>path");
+    const paths = all("svg.ls-map > g:first-of-type > path");
     const bounds = paths.map(p => p.getBBox());
     const x = Math.min(...bounds.map(b=>b.x)), y = Math.min(...bounds.map(b=>b.y));
     const w = Math.max(...bounds.map(b=>b.x+b.width))-x;
     const h = Math.max(...bounds.map(b=>b.y+b.height))-y;
     if (!(w>0 && h>0)) throw new Error("Missing circuit");
-    const scale = Math.min(970/w,346/h);
+    const scale = Math.min((qr?650:970)/w,346/h);
     c.save();
-    c.translate(600-(x+w/2)*scale,466-(y+h/2)*scale);
+    c.translate((qr?410:600)-(x+w/2)*scale,466-(y+h/2)*scale);
     c.scale(scale,scale);
     c.lineWidth = 10/scale;
     c.lineJoin = c.lineCap = "round";
@@ -567,17 +586,25 @@ export function gridClient() {
     c.fillStyle = mint;
     c.fill();
     c.restore();
+    if(qr){
+      const size=qr.getModuleCount(), cell=Math.floor(328/(size+8)), side=(size+8)*cell;
+      const left=1136-side,top=466-Math.floor(side/2);
+      rect(left,top,side,side,"#fff");
+      for(let i=0;i<size;i++)for(let j=0;j<size;j++)if(qr.isDark(i,j))
+        rect(left+(j+4)*cell,top+(i+4)*cell,cell,cell,"#000");
+    }
     rank.forEach((idx,i) => {
-      const left = 64+i*552, row = rows[idx];
+      const width=1104/rank.length,left = 64+i*width, row = rows[idx];
       rect(left,704,7,107,colors[idx]);
-      text("P"+(i+1)+"   "+row.car,left+22,734,30,ink,485);
-      text(fmt(row.lap),left+22,803,58,ink,300,true);
-      if (i) text("+"+(row.lap-rows[rank[0]].lap).toFixed(3),left+318,800,32,muted,188,true);
+      text("P"+(i+1)+"   "+row.car,left+22,734,30,ink,width-60);
+      const three = rank.length===3;
+      text(fmt(row.lap),left+22,three?783:803,three?44:58,ink,three?width-40:width*.51,true);
+      if (i) text("+"+(row.lap-rows[rank[0]].lap).toFixed(3),left+(three?22:width*.61),three?821:800,32,muted,width*.31,true);
     });
     bands.forEach((i,k)=>rect(64+k*1072/bands.length,850,1072/bands.length-2,16,colors[i]));
     text(t("구간별 우세  ·  출발 → 결승","Quickest by segment  ·  start → finish"),64,906,25,muted);
     const [a,b] = rank.map(i=>rows[i]);
-    if (a.sectors?.length===3 && b.sectors?.length===3) {
+    if (a.sectors?.length===3 && b?.sectors?.length===3) {
       text(t("구간별 기록 차이","Sector gaps"),64,971,27,muted);
       a.sectors.forEach((time,i)=>{
         const delta = b.sectors[i]-time;
@@ -587,24 +614,32 @@ export function gridClient() {
       });
     } else {
       text(t("최고 속도","Top speed"),64,971,27,muted);
-      rank.forEach((idx,i)=>text("P"+(i+1)+"   "+rows[idx].vmax.toFixed(1)+" km/h",64+i*552,1036,34,colors[idx],490,true));
+      rank.forEach((idx,i)=>text("P"+(i+1)+"   "+rows[idx].vmax.toFixed(1)+" km/h",64+i*1104/rank.length,1036,34,colors[idx],1104/rank.length-32,true));
     }
     rect(64,1082,1072,2,"#314044");
     text("kongboda-motorsports.vercel.app",64,1150,30,ink);
+    if(qr)text(t("QR로 조건 다시 열기","Scan to replay"),802,1150,26,mint,335);
     return canvas;
   }
 
-  function shareRace(notes, rows, rank, bands) {
+  function shareRace(notes, rows, rank, bands, lapLink, lapTitle) {
     const controls = el("div","race-share");
     const status = el("span","fine");
     status.setAttribute("role","status");
-    const open = btn(t("대결 결과 공유","Share matchup"), async () => {
+    const open = btn(lapLink?t("결과 카드 · PNG","Result card · PNG"):t("대결 결과 공유","Share matchup"), async () => {
       open.disabled = true;
       status.textContent = "";
       try {
-        const link = new URL($(".grid-choices .primary").href);
-        const title = $(".race-screen h2").textContent;
-        const canvas = racePoster(title,rows,rank,bands);
+        const link = new URL(lapLink || $(".grid-choices .primary").href);
+        const title = lapTitle || $(".race-screen h2").textContent;
+        let qr;
+        try{
+          const {qrcode}=await import("/assets/qr.js");
+          const code=qrcode(0,"M");
+          code.addData(link.href);code.make();qr=code;
+        }catch{status.textContent=t("QR을 불러오지 못했습니다. 비교 링크를 복사해 주세요.","QR unavailable. Copy the comparison link instead.");}
+        if(!open.isConnected)return;
+        const canvas = racePoster(title,rows,rank,bands,qr);
         const blob = await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
         if (!blob || !open.isConnected) throw new Error("Export unavailable");
         const dialog = el("dialog","race-preview");
@@ -636,7 +671,8 @@ export function gridClient() {
             input.select();
           }
         }));
-        canvas.setAttribute("aria-label",title+" · "+$(".grid-takeaway").textContent);
+        canvas.setAttribute("aria-label",title+" · "+rows.map(r=>r.car+" "+fmt(r.lap)).join(" / "));
+        if(!qr)feedback.textContent=status.textContent;
         dialog.append(heading,canvas,tools,feedback);
         document.body.append(dialog);
         dialog.showModal();
@@ -1013,7 +1049,7 @@ export function gridClient() {
         btn(t("AI 질문 복사", "Copy AI prompt"), (e) =>
           copy(e.currentTarget, prompt()),
         ),
-        btn("PNG", () => {
+        ...(!result.partial&&!result.modified?[]:[btn("PNG", () => {
           const canvas = el("canvas");
           canvas.width = 1440;
           canvas.height = 250 + rows.length * 128;
@@ -1047,7 +1083,7 @@ export function gridClient() {
           a.download = "kongboda-lap.png";
           a.href = canvas.toDataURL();
           a.click();
-        }),
+        })]),
       );
       $(".ls-stage").after(actions);
       library(actions, track, rows);
@@ -1114,7 +1150,17 @@ export function gridClient() {
         );
       actions.before(notes);
     }
+    const traces=speeds.map((v,i)=>sectorTrace(v,rows[i],result.road));
+    const card=(rank,bands)=>{
+      if(home||result.partial||result.modified)return;
+      const link=new URL("/simulation",location.origin);
+      for(const key of ["track","car","vs","vs2","weather"])if(url.searchParams.get(key))link.searchParams.set(key,url.searchParams.get(key));
+      if(rows.length>1)link.hash="compare";
+      shareRace(actions,rows,rank,bands,link.href,track);
+    };
+    if(!home)lapReview(notes,result,t,el,btn,colors,traces);
     if (rows.length < 2) {
+      card([0],[]);
       if (takeaway) takeaway.textContent = t("이 조건에서 두 차를 비교할 수 없습니다.", "Comparison unavailable under these conditions.");
       return;
     }
@@ -1253,11 +1299,7 @@ export function gridClient() {
     board.append(live);
     read.prepend(board);
     if (!speeds?.length) return;
-    const times = speeds.map((v, i) => {
-      const a = [0];
-      for (const x of v) a.push(a.at(-1) + 1 / Math.max(0.1, x));
-      return a.map((x) => (x / a.at(-1)) * rows[i].lap);
-    });
+    const times = traces;
     const at = (i, f) => {
       const a = times[i],
         p = Math.min(1, Math.max(0, f)) * (a.length - 1),
@@ -1300,6 +1342,7 @@ export function gridClient() {
       ),
     );
     if (home && rows.length === 2) shareRace(notes, rows, rank, bands);
+    card(rank,bands);
     const dots = [];
     window.gridReset = () => {
       dots.forEach((d) => d.remove());

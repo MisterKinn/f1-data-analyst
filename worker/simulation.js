@@ -982,6 +982,20 @@ function computeView(K, data, state, R) {
   const dq = !sel.series && sel.year && sel.fix && state.driver ? data.driverQuali?.[String(sel.year)]?.[state.driver] : null;
   const selC = !dq ? sel : {...sel, fix: sel.fix.lap != null || !dq.sectors ? {...sel.fix, real: null, lap: dq.lap, key: state.driver} : {...sel.fix, real: dq.sectors, key: state.driver}};
   const raw = run(sel), fixd = corrected(selC, raw);
+  // A separate, on-demand worker isolates one input at a time. Freeze the
+  // selected racing line and deployment zones, without fitting to a lap.
+  if (state.probe) {
+    const road = withGrip(raw.trk, sel.grip || 1);
+    const trial = (weather, mass = sel.car.mass) => K.simulateLap(road, {...sel.car, mass},
+      {...K.conditionsFromWeather({...weather, rechargeMJ: data.energy?.mj ?? undefined}), puRamp: envP.puRamp}).lapTime;
+    const baseLap = trial(w);
+    const probes = [
+      ['air', w.airTempC, w.airTempC + 10, trial({...w, airTempC: w.airTempC + 10})],
+      ['mass', sel.car.mass, sel.car.mass - 10, trial(w, sel.car.mass - 10)],
+    ];
+    if (road.heading) probes.push(['wind', w.windSpeed, w.windSpeed + 5, trial({...w, windSpeed: w.windSpeed + 5})]);
+    return {baseLap, probes, direction: w.windFromDeg};
+  }
   const res = Object.assign({}, raw, {lapTime: fixd.lapTime});
   // compared cars (compare tab, owner 2026-11-15): up to two more cars overlaid on the selected one
   const cmpIds = (state.compareIds || (state.compareId ? [state.compareId] : [])).filter((k, j, a) => k && k!==state.carId && data.cars[k] && a.indexOf(k) === j).slice(0, 2);
@@ -995,6 +1009,10 @@ function computeView(K, data, state, R) {
   const sectors = fixd.sectors;
   const real = data.conds[condKey];
   const sameConditions = state.mode === 'real' && !active.length;
+  const review = {offset:kS, raw:raw.lapTime, sectors:sectors ? secOf(raw) : null,
+    // Projected seasons can inherit another year's track correction.
+    measured:sameConditions && !sel.series && ['2025','2026'].includes(state.carId) && sel.fix && !state.driver
+      ? sel.fix.real : null};
   const poleReal = dq && real ? {...real, realLap: dq.lap} : real;
   const poleHtml = poleReal && poleReal.realLap && sameConditions && (sel.kind === 'calibrated' || sel.kind === 'learned')
     ? (sel.series ? t.wecBest : dq ? t.realLap + ' ' + state.driver : real.position > 1 ? t.realLap + ' P' + real.position : t.vsPole) + ' <span data-no-translate>' + fmt(poleReal.realLap) + '</span> · <span data-no-translate>' + (+(res.lapTime - poleReal.realLap).toFixed(3) >= 0 ? '+' : '−') + Math.abs(res.lapTime - poleReal.realLap).toFixed(3) + ' s</span>' + (sel.series && real.event ? ' · <span data-no-translate>' + real.event + (real.manufacturer ? ' · ' + real.manufacturer : '') + '</span>' : '')
@@ -1367,7 +1385,7 @@ function computeView(K, data, state, R) {
   const evoSvg = '<svg class="ls-race" viewBox="0 0 ' + ew + ' ' + eh + '" role="img" aria-label="' + t.evoChart + '">' + qsBands + '<polyline fill="none" stroke="currentColor" stroke-width="2" points="' + curve.points.map(p => ex(p.minute).toFixed(1) + ',' + ey(p.lap).toFixed(1)).join(' ') + '"/>'
     + '<text x="2" y="16" font-size="11" fill="currentColor">' + fmt(hi) + '</text><text x="2" y="' + (eh - 28) + '" font-size="11" fill="currentColor">' + fmt(lo) + '</text>'
     + '<text x="44" y="' + (eh - 6) + '" font-size="11" fill="currentColor">0</text><text x="' + (ew - 12) + '" y="' + (eh - 6) + '" font-size="11" text-anchor="end" fill="currentColor">' + evo.end + ' ' + t.min + '</text></svg>';
-  return {splits: cmpRows.length>1 ? allRes.map(({r})=>Array.from(r.v)) : [], chartCorners, telNeed, compassDeg, cmpRows, mapArgs: [d.map || {x: [], y: []}, res.v, mapOpts], driverOpts, tel, lap: fmt(res.lapTime), poleHtml: poleHtml + raceHtml, factsHtml, airHtml, kindLabel, mapSvg, traceSvg, keyHtml, windHtml, weather: w, evo, evoFacts, evoSvg, qsHtml, socHtml, brakeHtml, tyreHtml};
+  return {review, splits: cmpRows.length>1 ? allRes.map(({r})=>Array.from(r.v)) : [], chartCorners, telNeed, compassDeg, cmpRows, mapArgs: [d.map || {x: [], y: []}, res.v, mapOpts], driverOpts, tel, lap: fmt(res.lapTime), poleHtml: poleHtml + raceHtml, factsHtml, airHtml, kindLabel, mapSvg, traceSvg, keyHtml, windHtml, weather: w, evo, evoFacts, evoSvg, qsHtml, socHtml, brakeHtml, tyreHtml};
 }
 
 // Browser controller
@@ -1505,7 +1523,11 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
       q('evoFacts').innerHTML = v.evoFacts; q('evoChart').innerHTML = v.evoSvg; q('qsplit').innerHTML = v.qsHtml; q('tyre').innerHTML = v.tyreHtml;
       lanesUi(); cmpTable(v.cmpRows);
       const weather = state.mode === 'manual' ? weatherKeys.map(key => state.manual[key]).join(',') : '';
+      const defaults = carStartOptions(data, state.carId);
+      const snapshot = {...state, active:{...state.active}, manual:{...state.manual}, probe:true};
       window.kbResult={rows:v.cmpRows, speeds:v.splits, corners:v.chartCorners, length:v.tel.len, car:state.carId, rivals:state.compareIds||[], lang:data.lang, weather,
+        review:v.review, road:data.track, probe:()=>probe(snapshot),
+        modified:Object.keys(defaults).some(key=>state[key]!==defaults[key]),
         partial:state.mode==='forecast'||!!state.driver||Object.values(state.active).some(Boolean)};
       const selected=data.cars[state.carId], ref=data.conds[selected.series ? state.carId : String(selected.year)];
       if (document.querySelector('.grid-duel') && state.mode==='real') {
@@ -1522,6 +1544,20 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
   };
   // the lap work runs in a worker (same script); only the newest request is drawn. Without a worker, or if it fails, it runs here as before
   let W = null, wid = 0;
+  function probe(snapshot) {
+    return new Promise((resolve,reject)=>{
+      if (!src || typeof Worker!=='function') { resolve(computeView(K,data,snapshot,R)); return; }
+      const worker = new Worker(src);
+      const stop = () => { worker.terminate(); clearTimeout(timer); life?.signal.removeEventListener('abort',cancel); };
+      const cancel = () => { stop(); reject(new Error('Probe cancelled')); };
+      const timer = setTimeout(cancel,30000);
+      life?.signal.addEventListener('abort',cancel,{once:true});
+      worker.onerror = cancel;
+      worker.onmessage = e => { stop(); if(e.data.err) reject(new Error(e.data.err)); else resolve(e.data.v); };
+      worker.postMessage({data});
+      worker.postMessage({id:1,state:snapshot});
+    });
+  }
   try { if (src && typeof Worker === 'function') { W = new Worker(src); W.postMessage({data}); } } catch (e) { W = null; }
   const busy = on => { const m = q('map'); if (m) { m.style.transition = 'opacity .25s .15s'; m.style.opacity = on ? '.55' : ''; } }; // quiet "calculating" state
   // first-view job (owner 2026-11-18): a stored view (GitHub Pages, scripts/sim/precompute-views.mjs) is used when its build and state

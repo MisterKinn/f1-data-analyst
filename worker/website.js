@@ -1,4 +1,6 @@
 import {FEATURES} from './features.js';
+import {qrBundle} from './vendor-qr.js';
+import {lapReview, sectorTrace} from './lap-review.js';
 import {ALERTS_HEAD} from './doc-alerts-web.js';
 import {googleLoginScript} from './google-login-script.js';
 import {appearanceControl,appearanceBoot,appearanceClient,appearanceCss,noScriptAppearanceCss} from './appearance.js';
@@ -159,7 +161,7 @@ function i18nClient(dict,translateText){
  node(document.body);
  new MutationObserver(list=>{for(const m of list){if(m.type==='characterData')node(m.target);else if(m.type==='attributes')node(m.target);else m.addedNodes.forEach(node);}}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','title','placeholder']});
 }
-const scriptBuilders={'ui-motion':()=>'('+uiMotionClient.toString()+')();('+uiSystemClient.toString()+')();('+heroMotionClient.toString()+')();('+nextSessionClient.toString()+')();('+uiPolishClient.toString()+')();('+simulatorUiClient.toString()+')('+JSON.stringify(CORNER_NAMES)+');('+gridClient.toString()+')();','lapsim':()=>lapsimScript(),'i18n':()=>'('+i18nClient.toString()+')('+JSON.stringify(translations)+','+translateText.toString()+');','race-features':()=>{let content='(()=>{const publicJsonRequest='+publicJsonRequest.toString()+';('+raceFeaturesClient.toString()+')('+JSON.stringify(translations)+','+translateText.toString()+','+weekBounds.toString()+','+sessionState.toString()+','+weeklyEventVisible.toString()+','+compactSessionName.toString()+','+scheduledSessionStatus.toString()+','+calendarStatusText.toString()+');';content+='})();';return content;},'examples':()=>{let content='('+demoClient.toString()+')('+JSON.stringify(demoCases)+');';return content;},'website':()=>{let content='(()=>{const publicJsonRequest='+publicJsonRequest.toString()+';('+websiteClient.toString()+')('+teamLogoFor.toString()+','+gtTeamLogoFor.toString()+','+koreanStandingName.toString()+','+JSON.stringify(standingsKoreanNames)+');'+'('+raceResultsClient.toString()+')('+teamLogoFor.toString()+','+gtTeamLogoFor.toString()+','+koreanStandingName.toString()+','+JSON.stringify(standingsKoreanNames)+');';content+='('+appearanceClient.toString()+')();})();';return content;}};
+const scriptBuilders={qr:()=>qrBundle,'ui-motion':()=>'('+uiMotionClient.toString()+')();('+uiSystemClient.toString()+')();('+heroMotionClient.toString()+')();('+nextSessionClient.toString()+')();('+uiPolishClient.toString()+')();('+simulatorUiClient.toString()+')('+JSON.stringify(CORNER_NAMES)+');('+gridClient.toString()+')('+lapReview.toString()+','+sectorTrace.toString()+');','lapsim':()=>lapsimScript(),'i18n':()=>'('+i18nClient.toString()+')('+JSON.stringify(translations)+','+translateText.toString()+');','race-features':()=>{let content='(()=>{const publicJsonRequest='+publicJsonRequest.toString()+';('+raceFeaturesClient.toString()+')('+JSON.stringify(translations)+','+translateText.toString()+','+weekBounds.toString()+','+sessionState.toString()+','+weeklyEventVisible.toString()+','+compactSessionName.toString()+','+scheduledSessionStatus.toString()+','+calendarStatusText.toString()+');';content+='})();';return content;},'examples':()=>{let content='('+demoClient.toString()+')('+JSON.stringify(demoCases)+');';return content;},'website':()=>{let content='(()=>{const publicJsonRequest='+publicJsonRequest.toString()+';('+websiteClient.toString()+')('+teamLogoFor.toString()+','+gtTeamLogoFor.toString()+','+koreanStandingName.toString()+','+JSON.stringify(standingsKoreanNames)+');'+'('+raceResultsClient.toString()+')('+teamLogoFor.toString()+','+gtTeamLogoFor.toString()+','+koreanStandingName.toString()+','+JSON.stringify(standingsKoreanNames)+');';content+='('+appearanceClient.toString()+')();})();';return content;}};
 const scriptCache=new Map();
 export function staticAssetPaths(){
  return [...new Set([
@@ -216,6 +218,7 @@ export function websiteRoute(request,identity={}){
  else if(path==='/assets/brand-mark-light-en.svg'){content=ciLogos['en-light'];type='image/svg+xml';}
  else if(path==='/assets/examples.js'){content=scriptAsset('examples');type='text/javascript; charset=utf-8';}
  else if(path==='/assets/anime.js'){content=animeBundle;type='text/javascript; charset=utf-8';}
+ else if(path==='/assets/qr.js'){content=scriptAsset('qr');type='text/javascript; charset=utf-8';}
  else if(path==='/assets/ui-motion.js'){content=scriptAsset('ui-motion');type='text/javascript; charset=utf-8';}
  else if(path==='/assets/website.js'){content=scriptAsset('website');type='text/javascript; charset=utf-8';}
  else if(path==='/assets/i18n.js'){content=scriptAsset('i18n');type='text/javascript; charset=utf-8';}

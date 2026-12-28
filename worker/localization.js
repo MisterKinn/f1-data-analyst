@@ -1,6 +1,13 @@
 import {setupTranslations} from './briefing-guide.js';
 // Explicit translations shared by server markup and dynamic browser updates.
 export const translations = {
+ "어디서 승부가 갈렸을까요?":"Where was the gap made?",
+ "속도 그래프와 누적 격차":"Speed and cumulative gap",
+ "실제 예선과 모델 비교":"Qualifying vs model",
+ "조건 하나만 바꿔 보기":"Change one variable",
+ "결과 카드 · PNG":"Result card · PNG",
+ "변화량 계산":"Calculate changes",
+ "QR로 조건 다시 열기":"Scan to replay",
  "나만의 레이싱카":"Build your car",
  "가상 챔피언십":"Virtual championship",
  "피트 전략 비교":"Pit strategy",

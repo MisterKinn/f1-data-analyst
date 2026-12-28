@@ -1,0 +1,90 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { sectorTrace } from "../worker/lap-review.js";
+import { lapsimScript, simulationPage } from "../worker/simulation.js";
+import { firstViewState } from "../worker/lapsim/view-keys.js";
+import { websiteRoute } from "../worker/website.js";
+import { lapsimF1Poles } from "../worker/lapsim/f1-poles-data.js";
+
+test("trace preserves lap and each sector boundary, including unequal speed", () => {
+  const series = sectorTrace(
+    [20, 12, 45, 30, 60, 34],
+    { lap: 12, sectors: [3, 5, 4] },
+    { sectors: [10, 20], ds: 5 },
+  );
+  assert.deepEqual([series[0], series[2], series[4], series[6]], [0, 3, 8, 12]);
+  assert.ok(series.slice(1).every((x, i) => x > series[i]));
+  assert.deepEqual(sectorTrace([10, 10], { lap: 6 }, {}), [0, 3, 6]);
+});
+
+const js = lapsimScript();
+const { K, computeView, R } = new Function(
+  js.slice("(()=>{".length, js.lastIndexOf(";(")) +
+    ";return {K,computeView,R:{renderMap,renderTrace,evolutionDelta,evolutionCurve,lineTrack,brakeZones,lapChannels,blendLine,blendOff}};",
+)();
+const data = JSON.parse(
+  simulationPage({ track: "monza", car: "2025" }, "en").match(
+    /id="lapsim-data">([\s\S]*?)<\/script>/,
+  )[1],
+);
+const view = (car, extra = {}) =>
+  computeView(K, data, { ...firstViewState(data, car), ...extra }, R);
+
+test("review compares the pole with the pre-correction lap and skips incompatible conditions", () => {
+  const v = view("2025", { compareIds: ["2026"] });
+  assert.deepEqual(v.review.measured, lapsimF1Poles.monza[2025].sectors);
+  assert.ok(
+    Math.abs(v.review.sectors.reduce((a, b) => a + b, 0) - v.review.raw) < 1e-8,
+  );
+  assert.notEqual(v.review.raw, v.cmpRows[0].lap);
+  assert.ok(!view("2025", { mode: "manual" }).review.measured);
+  assert.ok(!view("2027").review.measured);
+  assert.ok(!view("wec-lmh").review.measured);
+  const times = v.splits.map((s, i) =>
+    sectorTrace(s, v.cmpRows[i], data.track),
+  );
+  assert.equal(times[1].at(-1) - times[0].at(-1), v.cmpRows[1].gap);
+});
+test("isolated physics probes use the selected settings and leave the race unchanged", () => {
+  const initial = view("2025");
+  const probes = view("2025", { probe: true });
+  assert.equal(probes.baseLap, initial.review.raw);
+  assert.deepEqual(
+    probes.probes.map(([key, a, b]) => [key, Math.round(b - a)]),
+    [
+      ["air", 10],
+      ["mass", -10],
+      ["wind", 5],
+    ],
+  );
+  assert.ok(
+    probes.probes.every(
+      (x) => Number.isFinite(x[3]) && x[3] !== probes.baseLap,
+    ),
+  );
+  const manual = view("2025", {
+    mode: "manual",
+    manual: { airTempC: 20, windFromDeg: 42 },
+    probe: true,
+  });
+  assert.equal(manual.direction, 42);
+  assert.equal(manual.probes[0][1], 20);
+  assert.deepEqual(view("2025").cmpRows, initial.cmpRows);
+});
+test("on-demand local QR encoder produces a valid-size symbol for a manual three-car link", async () => {
+  const response = websiteRoute(
+    new Request("https://example.com/assets/qr.js"),
+  );
+  assert.equal(response.status, 200);
+  const { qrcode } = await import(
+    "data:text/javascript;base64," +
+      Buffer.from(await response.text()).toString("base64")
+  );
+  const code = qrcode(0, "M");
+  code.addData(
+    "https://kongboda-motorsports.vercel.app/simulation?track=monza&car=2025&vs=2026&vs2=wec-lmh&weather=20%2C31%2C50%2C1000%2C2%2C90#compare",
+  );
+  code.make();
+  assert.equal(code.getModuleCount() % 4, 1);
+  assert.ok(code.isDark(0, 0) && !code.isDark(1, 1) && code.isDark(3, 3));
+});
