@@ -1,6 +1,10 @@
 import {setupTranslations} from './briefing-guide.js';
 // Explicit translations shared by server markup and dynamic browser updates.
 export const translations = {
+ "예선 리플레이":"Qualifying replay",
+ "대결 링크 복사":"Copy race link",
+ "다른 서킷에서 재대결":"Rematch on another circuit",
+ "승부를 가른 구간":"Where the gap opened",
  "나만의 가상 그랑프리":"Your virtual Grand Prix",
  "역대 F1 대결":"F1 through time",
  "오늘의 모터스포츠 질문":"Today's motorsport question",

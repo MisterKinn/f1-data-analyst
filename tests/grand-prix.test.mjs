@@ -1,8 +1,71 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { grandPrix, grandPrixPage } from "../worker/grand-prix.js";
+import {
+  grandPrix,
+  grandPrixPage,
+  raceQuery,
+  splitGap,
+} from "../worker/grand-prix.js";
+import { archive } from "../worker/gp-replay-data.js";
+import { readFileSync } from "node:fs";
 import { duel } from "../worker/grid.js";
 const run = (q) => grandPrix(new URLSearchParams(q));
+test("all 15 qualifying replays preserve the actual lap and split gap", () => {
+  const { laps } = JSON.parse(
+    readFileSync(
+      new URL(
+        "../scripts/sim/data/f1-pole-tel-2023-2024.json",
+        import.meta.url,
+      ),
+    ),
+  );
+  assert.equal(Object.keys(archive).length, 15);
+  for (const track of Object.keys(archive)) {
+    const race = run({ preset: "archive", track, laps: "10", weather: "hot" });
+    assert.equal(race.count, 1);
+    assert.equal(race.track, track);
+    for (const row of race.rows) {
+      assert.equal(row.lap, Math.round(laps[track][row.id].lap * 1000));
+      assert.equal(row.times.length, race.x.length + 1);
+      assert.equal(row.times[0], 0);
+      assert.ok(row.times.every((ms, i, a) => !i || ms > a[i - 1]));
+    }
+    assert.deepEqual(grandPrix(raceQuery(race)), race);
+    assert.equal(
+      splitGap(race).reduce((a, b) => a + b),
+      race.rows[1].lap - race.rows[0].lap,
+    );
+  }
+});
+test("rematches preserve the lineup and weather, and links strip unknown inputs", () => {
+  const race = run(
+    "track=monza&entry=wec-lmh&entry=2026&laps=5&weather=hot&debug=1",
+  );
+  assert.deepEqual(grandPrix(raceQuery(race)), race);
+  const query = raceQuery(race, "suzuka", race.track);
+  assert.equal(query.has("debug"), false);
+  const next = grandPrix(query);
+  assert.equal(next.track, "suzuka");
+  assert.equal(next.weather, "hot");
+  assert.equal(next.count, 5);
+  assert.equal(
+    splitGap(next).reduce((a, b) => a + b),
+    next.rows[1].lap - next.rows[0].lap,
+  );
+  const html = grandPrixPage(query, "en");
+  assert.match(html, /gp-change"><span>/);
+  assert.match(html, /Where the gap opened/);
+  assert.match(html, /Copy race link/);
+  const replay = grandPrixPage(
+    new URLSearchParams("preset=archive&track=__proto__&from=<script>"),
+    "ko",
+  );
+  assert.match(replay, /2023 · SAI/);
+  assert.doesNotMatch(
+    replay,
+    /name="weather"|name="entry"|id="column">undefined|from=<script>/,
+  );
+});
 test("both home entries lead to one race with the requested lineup", () => {
   const home = duel("ko", "");
   assert.match(home, /href="\/grand-prix"/);
