@@ -33,6 +33,39 @@ const data = JSON.parse(
 const view = (car, extra = {}) =>
   computeView(K, data, { ...firstViewState(data, car), ...extra }, R);
 
+test("rematches skip unchanged lap and line simulations, bound memory and preserve results", () => {
+  let calls = 0;
+  const kernel = {...K, simulateLap(...args) { calls++; return K.simulateLap(...args); }};
+  const resources = {...R,laps:new Map()};
+  const run = (ids,options={})=>computeView(kernel,data,{
+    ...firstViewState(data,"2025"),compareIds:ids,...options
+  },resources);
+  const first = run(["2026","2028"]);
+  assert.ok(calls > 0);
+  calls = 0;
+  const match = run(["2028"]);
+  assert.equal(calls,0);
+  assert.equal(match.cmpRows[1].lap,first.cmpRows[2].lap);
+  assert.equal(JSON.stringify(match),JSON.stringify(view("2025",{compareIds:["2028"]})));
+  const changed = run(["2028"],{drs:false});
+  assert.ok(calls>0);
+  assert.equal(changed.cmpRows[1].lap,match.cmpRows[1].lap);
+  for(let i=0;i<4;i++)run(["wec-lmh"],{mode:"manual",manual:{airTempC:18+i},cardOnly:true});
+  assert.equal(resources.laps.size,6);
+});
+
+test("worker delivers comparison standings before chart data", () => {
+  const messages=[];
+  const target={postMessage:m=>messages.push(m)};
+  new Function("self",js)(target);
+  target.onmessage({data:{data}});
+  target.onmessage({data:{id:15,state:{...firstViewState(data,"2025"),compareIds:["2026"]}}});
+  assert.equal(messages.length,2);
+  assert.equal(messages[0].id,15);
+  assert.deepEqual(messages[0].rows,messages[1].v.cmpRows);
+  assert.ok(messages[1].v.mapSvg);
+});
+
 test("featured matches and both Monza directions have finite publishing scope", () => {
   for(const pair of featuredRaces) assert.ok(popularPair(...pair));
   assert.ok(popularPair("monza","2025","2026"));

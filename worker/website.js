@@ -161,7 +161,7 @@ function i18nClient(dict,translateText){
  node(document.body);
  new MutationObserver(list=>{for(const m of list){if(m.type==='characterData')node(m.target);else if(m.type==='attributes')node(m.target);else m.addedNodes.forEach(node);}}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','title','placeholder']});
 }
-const scriptBuilders={qr:()=>qrBundle,'ui-motion':()=>'('+uiMotionClient.toString()+')();('+uiSystemClient.toString()+')();('+heroMotionClient.toString()+')();('+nextSessionClient.toString()+')();('+uiPolishClient.toString()+')();('+simulatorUiClient.toString()+')('+JSON.stringify(CORNER_NAMES)+');('+gridClient.toString()+')('+lapReview.toString()+','+sectorTrace.toString()+');','lapsim':()=>lapsimScript(),'i18n':()=>'('+i18nClient.toString()+')('+JSON.stringify(translations)+','+translateText.toString()+');','race-features':()=>{let content='(()=>{const publicJsonRequest='+publicJsonRequest.toString()+';('+raceFeaturesClient.toString()+')('+JSON.stringify(translations)+','+translateText.toString()+','+weekBounds.toString()+','+sessionState.toString()+','+weeklyEventVisible.toString()+','+compactSessionName.toString()+','+scheduledSessionStatus.toString()+','+calendarStatusText.toString()+');';content+='})();';return content;},'examples':()=>{let content='('+demoClient.toString()+')('+JSON.stringify(demoCases)+');';return content;},'website':()=>{let content='(()=>{const publicJsonRequest='+publicJsonRequest.toString()+';('+websiteClient.toString()+')('+teamLogoFor.toString()+','+gtTeamLogoFor.toString()+','+koreanStandingName.toString()+','+JSON.stringify(standingsKoreanNames)+');'+'('+raceResultsClient.toString()+')('+teamLogoFor.toString()+','+gtTeamLogoFor.toString()+','+koreanStandingName.toString()+','+JSON.stringify(standingsKoreanNames)+');';content+='('+appearanceClient.toString()+')();})();';return content;}};
+const scriptBuilders={'lap-review':()=>'export default '+lapReview.toString(),qr:()=>qrBundle,'ui-motion':()=>'('+uiMotionClient.toString()+')();('+uiSystemClient.toString()+')();('+heroMotionClient.toString()+')();('+nextSessionClient.toString()+')();('+uiPolishClient.toString()+')();('+simulatorUiClient.toString()+')('+JSON.stringify(CORNER_NAMES)+');('+gridClient.toString()+')(('+lazyReview.toString()+')("/assets/lap-review.js?v='+scriptVersion('lap-review')+'"),'+sectorTrace.toString()+');','lapsim':()=>lapsimScript(),'i18n':()=>'('+i18nClient.toString()+')('+JSON.stringify(translations)+','+translateText.toString()+');','race-features':()=>{let content='(()=>{const publicJsonRequest='+publicJsonRequest.toString()+';('+raceFeaturesClient.toString()+')('+JSON.stringify(translations)+','+translateText.toString()+','+weekBounds.toString()+','+sessionState.toString()+','+weeklyEventVisible.toString()+','+compactSessionName.toString()+','+scheduledSessionStatus.toString()+','+calendarStatusText.toString()+');';content+='})();';return content;},'examples':()=>{let content='('+demoClient.toString()+')('+JSON.stringify(demoCases)+');';return content;},'website':()=>{let content='(()=>{const publicJsonRequest='+publicJsonRequest.toString()+';('+websiteClient.toString()+')('+teamLogoFor.toString()+','+gtTeamLogoFor.toString()+','+koreanStandingName.toString()+','+JSON.stringify(standingsKoreanNames)+');'+'('+raceResultsClient.toString()+')('+teamLogoFor.toString()+','+gtTeamLogoFor.toString()+','+koreanStandingName.toString()+','+JSON.stringify(standingsKoreanNames)+');';content+='('+appearanceClient.toString()+')();})();';return content;}};
 const scriptCache=new Map();
 export function staticAssetPaths(){
  return [...new Set([
@@ -174,6 +174,18 @@ export function staticAssetPaths(){
   ...['hypercar','f1-2025','f1-2026'].flatMap(car=>['side','top','front','rear'].map(view=>`/assets/${car}/${view}.webp`)),
   ...identityAssetNames().flatMap(name=>[`/assets/team/${name}.svg`,`/assets/schedule/${name}`,`/assets/${name}-official`,`/assets/${name}-official.svg`,`/assets/${name}-official.png`]),
  ])];
+}
+function lazyReview(url) {
+  return async (notes,result,t,...rest) => {
+    if (!result.review || !result.road) return;
+    let render;
+    try { render = (await import(url)).default; }
+    catch {
+      if (notes.isConnected) notes.append(t("상세 분석을 불러오지 못했습니다.", "Detailed analysis unavailable."));
+      return;
+    }
+    if (notes.isConnected && result === window.kbResult) render(notes,result,t,...rest);
+  };
 }
 function scriptAsset(name){if(!scriptCache.has(name))scriptCache.set(name,scriptBuilders[name]());return scriptCache.get(name);}
 function scriptVersion(name){const text=scriptAsset(name);let h=2166136261;for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
@@ -222,6 +234,7 @@ export function websiteRoute(request,identity={}){
  else if(path==='/assets/ui-motion.js'){content=scriptAsset('ui-motion');type='text/javascript; charset=utf-8';}
  else if(path==='/assets/website.js'){content=scriptAsset('website');type='text/javascript; charset=utf-8';}
  else if(path==='/assets/i18n.js'){content=scriptAsset('i18n');type='text/javascript; charset=utf-8';}
+ else if(path==='/assets/lap-review.js'){content=scriptAsset('lap-review');type='text/javascript; charset=utf-8';}
  else if(path==='/assets/lapsim.js'){content=scriptAsset('lapsim');type='text/javascript; charset=utf-8';}
  else if(path==='/account'){const back=safeReturnPath(url.searchParams.get('return_to'));content=layout('계정',accountPage(user,back,{...identity,chatgptSites:url.hostname.endsWith('.chatgpt.site'),keyRegistered:url.searchParams.get('live_access')==='activated'}),path,user);}
  else if(path==='/'&&(!url.searchParams.has('series')||FEATURES.fullSite))content=layout('홈',home(user,chooseLanguage(request),url.searchParams.get('series')),path,user);

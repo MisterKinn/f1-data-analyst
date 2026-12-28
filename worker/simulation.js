@@ -999,7 +999,17 @@ function computeView(K, data, state, R) {
   // F1 driver picked (owner 2026-11-22): that driver's real qualifying lap of this event in that session's weather (f1-driver-quali-data.js, read-only)
   const dq = !sel.series && sel.year && sel.fix && state.driver ? data.driverQuali?.[String(sel.year)]?.[state.driver] : null;
   const selC = !dq ? sel : {...sel, fix: sel.fix.lap != null || !dq.sectors ? {...sel.fix, real: null, lap: dq.lap, key: state.driver} : {...sel.fix, real: dq.sectors, key: state.driver}};
-  const raw = run(sel), fixd = corrected(selC, raw);
+  // Only the dedicated worker owns this cache. Its page data is immutable.
+  const lapFor = id => {
+    if (!R.laps) return run(data.cars[id]);
+    const key = JSON.stringify([id,kS,w,state.active,state.strength,optOf(data.cars[id])]);
+    const lap = R.laps.get(key) || run(data.cars[id]);
+    R.laps.delete(key);
+    R.laps.set(key,lap);
+    if (R.laps.size > 6) R.laps.delete(R.laps.keys().next().value);
+    return lap;
+  };
+  const raw = lapFor(state.carId), fixd = corrected(selC, raw);
   // A separate, on-demand worker isolates one input at a time. Freeze the
   // selected racing line and deployment zones, without fitting to a lap.
   if (state.probe) {
@@ -1017,11 +1027,12 @@ function computeView(K, data, state, R) {
   const res = Object.assign({}, raw, {lapTime: fixd.lapTime});
   // compared cars (compare tab, owner 2026-11-15): up to two more cars overlaid on the selected one
   const cmpIds = (state.compareIds || (state.compareId ? [state.compareId] : [])).filter((k, j, a) => k && k!==state.carId && data.cars[k] && a.indexOf(k) === j).slice(0, 2);
-  const cmpRaws = cmpIds.map(k => run(data.cars[k])), cmpFix = cmpRaws.map((r, j) => corrected(data.cars[cmpIds[j]], r));
+  const cmpRaws = cmpIds.map(lapFor), cmpFix = cmpRaws.map((r, j) => corrected(data.cars[cmpIds[j]], r));
   const cmps = cmpRaws.map((r, j) => Object.assign({}, r, {lapTime: cmpFix[j].lapTime}));
   const allIds = [state.carId].concat(cmpIds), allRes = [{r: res, f: fixd}].concat(cmps.map((c, j) => ({r: c, f: cmpFix[j]})));
   const cmpRows = allIds.map((k, j) => { const {r, f} = allRes[j]; return {car: data.cars[k].label, lap: r.lapTime, gap: r.lapTime - res.lapTime, sectors: f.sectors, vmax: r.vMaxKph, vmin: r.vMinKph}; });
   if (state.cardOnly) return {cmpRows};
+  if (R.progress && cmpIds.length) R.progress(cmpRows);
   const cmpRaw = cmpRaws[0] || null, cmp = cmps[0] || null;
   const fmt = s => { if (!Number.isFinite(s)) return '–'; const m = Math.floor(s / 60); return (m ? m + ':' : '') + (s - m * 60).toFixed(3).padStart(m ? 6 : 5, '0'); };
   const sectors = fixd.sectors;
@@ -1095,7 +1106,10 @@ function computeView(K, data, state, R) {
   // simulated speed; markers: braking starts, lowest speed of that corner, back to full power
   let line = null, driverOpts = '';
   const LD = data.line, LT0 = data.lineText;
-  if (LD) {
+  const lineKey = LD && R.laps && JSON.stringify([state.carId,state.lineMode,state.driver,w]);
+  if (lineKey && R.lastLine?.key === lineKey) {
+    ({line,driverOpts} = R.lastLine);
+  } else if (LD) {
     // a precomputed line of this exact car (SPSA on measured edges) first; otherwise this car's own blend of the shortest and the
     // least-curvature line, found by the lap kernel (blendLine, browser only and cached; the server draws the least-curvature line)
     // series track limits (owner 2026-11-17): F1 and Formula E stay inside the white lines; closed-wheel series (WEC, IMSA, GT3) also use
@@ -1150,6 +1164,7 @@ function computeView(K, data, state, R) {
     line = {pts: P, v, marks, kerbs, surf: data.surface?.spans || [], left: LD.left, right: LD.right, pit: pits.length ? pits.map(q => q.pts) : null};
     const dname = (k, r) => (r.name || k) + (r.name && !sel.series ? ' (' + k + ')' : '') + (r.team ? ' · ' + r.team : r.manufacturer ? ' · ' + r.manufacturer : '');
     driverOpts = DLy ? '<option value="">' + LT0.carLine + '</option>' + Object.entries(DLy.drivers).sort((a, b) => String(a[1].name || a[0]).localeCompare(String(b[1].name || b[0]))).map(([k, r]) => '<option value="' + k + '"' + (k === state.driver ? ' selected' : '') + '>' + dname(k, r) + '</option>').join('') : '';
+    if (lineKey) R.lastLine = {key:lineKey,line,driverOpts};
   }
   // F1 zones (owner 2026-11-15): 2026–2028 cars show the 2026 Straight Mode zones and overtake detection/activation (2027 documents
   // replace them once published); a 2025 car shows the 2025 DRS zones, or those of the last year F1 raced here; other cars none
@@ -1591,52 +1606,128 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
   const VIEWS = 'https://misterkinn.github.io/f1-data-analyst/views/';
   let BUILD = null; try { BUILD = src ? viewBuildKey(new URL(src).searchParams.get('v'), el.textContent) : null; } catch (e) { BUILD = null; }
   const unpack = v => { const o = v.mapArgs && v.mapArgs[2], f = o && o.renumber; if (f && typeof f !== 'function') { const {rn, nT} = f; o.renumber = Object.assign(k => ((k - rn) % nT + nT) % nT + 1, {rn, nT}); } return v; };
+  // Store only public simulator settings and their result, never forecast or driver data.
+  // A blocked database must never hold up a new calculation.
+  function diskView(key, value) {
+    return new Promise((resolve,reject) => {
+      const open = indexedDB.open('kb-lapsim-v1',1);
+      open.onupgradeneeded = () => open.result.createObjectStore('views').createIndex('time','time');
+      open.onerror = open.onblocked = () => resolve(null);
+      open.onsuccess = () => {
+        const db = open.result;
+        try {
+          const tx = db.transaction('views',value ? 'readwrite' : 'readonly');
+          const store = tx.objectStore('views');
+          tx.onabort = () => resolve(null);
+          if (!value) {
+            const get = store.get(key);
+            get.onsuccess = () => resolve(get.result?.v);
+          } else {
+            const args = value.mapArgs.slice(), opts = {...args[2]}, f = opts.renumber;
+            if (f) opts.renumber = {rn:f.rn,nT:f.nT};
+            args[2] = opts;
+            store.put({time:Date.now(),v:{...value,mapArgs:args}},key);
+            const keys = store.index('time').getAllKeys();
+            keys.onsuccess = () => keys.result.slice(0,-8).forEach(k=>store.delete(k));
+            tx.oncomplete = () => resolve(true);
+          }
+        } catch (error) { reject(error); }
+        finally { db.close(); }
+      };
+    }).catch(()=>null);
+  }
   const stored = (st, then) => { if (!BUILD || typeof fetch !== 'function') { then(null); return; }
     const key = canonJson(st), ac = typeof AbortController === 'function' ? new AbortController() : null, tm = setTimeout(() => ac && ac.abort(), 1000);
-    fetch(VIEWS + BUILD + '/' + viewHash(key) + '.json', ac ? {signal: ac.signal} : {}).then(r => r.ok ? r.json() : null).then(j => { clearTimeout(tm); then(j && j.build === BUILD && j.state === key ? unpack(j.v) : null); }, () => { clearTimeout(tm); then(null); }); };
+    fetch(VIEWS + BUILD + '/' + viewHash(key) + '.json', ac ? {signal: ac.signal} : {}).then(r => r.ok ? r.json() : null).then(j => { clearTimeout(tm); then(j && j.build === BUILD && j.state === key ? unpack(j.v) : null); }, () => { clearTimeout(tm); then(null); });
+    return () => { clearTimeout(tm); ac?.abort(); };
+  };
   // Keep six completed views across in-page circuit changes. No persistent storage.
   const recent = window.kbLapViews ||= new Map();
-  let inflight;
+  let inflight, cancelView;
+  life?.signal.addEventListener('abort',()=>cancelView?.());
   const viewOf = (st, done) => {
     const key = BUILD && BUILD + ':' + canonJson(st);
     if (key && inflight === key) return;
-    const id = ++wid, initial = !lastView;
+    cancelView?.();
+    const id = ++wid, initial = !lastView, startedAt = performance.now();
     inflight = key;
     const hit = key && recent.get(key);
-    let settled = false, timer;
+    const persist = key && !st.fc && !st.driver && !st.drvTel && st.mode !== 'forecast';
+    let settled = false, timer, stopFetch, running = false;
+    cancelView = () => {
+      settled = true;
+      clearTimeout(timer);
+      stopFetch?.();
+      if (running && W) {
+        W.terminate();
+        W = null;
+        workerTried = false;
+      }
+      cancelView = null;
+    };
     const current = () => !settled && id === wid && !life?.signal.aborted;
     const accept = (v, source) => {
       if (!current() || !v) return;
-      settled = true; inflight = null; clearTimeout(timer);
+      cancelView(); inflight = null;
+      if (persist && (source==='local' || source==='published')) {
+        setTimeout(()=>diskView(key,v),0);
+      }
       if (key) {
         recent.delete(key); recent.set(key,v);
         if (recent.size > 6) recent.delete(recent.keys().next().value);
       }
       busy(false);
       q('map').dataset.lapSource = source;
+      q('map').dataset.lapReadyMs = Math.round(performance.now()-startedAt);
       done(v);
     };
     if (hit) return accept(hit,'memory');
     busy(true);
+    if (persist) diskView(key).then(v=>{
+      if (current() && v?.cmpRows?.length && v.tel && v.mapArgs) accept(unpack(v),'disk');
+    });
     const snapshot = {...st, manual:{...st.manual}, active:{...st.active}, evo:{...st.evo, over:{...st.evo.over}}};
     let started = false;
     const calculate = () => {
       if (started || !current()) return;
       started = true;
       ensureWorker();
-      live(snapshot,v=>accept(v,'local'),id);
+      running = true;
+      live(snapshot,v=>{running=false; accept(v,'local');},id,current);
     };
     // Custom runs are never published. Don't wait for a guaranteed miss.
     if (!BUILD || st.mode !== 'real' || st.driver || st.fc || st.drvTel ||
         Object.keys(st.active).length || st.compareIds?.length > 1 ||
-        (st.compareIds?.length && !popularPair(data.id,st.carId,st.compareIds[0]))) return calculate();
+        (st.compareIds?.length && !popularPair(data.id,st.carId,st.compareIds[0]))) {
+      timer = setTimeout(calculate,persist ? 32 : 0);
+      return;
+    }
     timer = setTimeout(calculate, initial ? 140 : 80);
-    stored(snapshot,v=>v ? accept(v,'published') : calculate());
+    stopFetch = stored(snapshot,v=>v ? accept(v,'published') : calculate());
   };
-  const live = (st, done, id) => {
+  const live = (st, done, id, current) => {
     if (!W) { busy(false); done(computeView(K, data, st, R)); return; }
-    W.onmessage = e => { if (e.data.id !== wid) return; busy(false); if (e.data.err) { W = null; done(computeView(K, data, st, R)); return; } done(unpack(e.data.v)); };
-    W.onerror = () => { W = null; busy(false); done(computeView(K, data, st, R)); };
+    const failed = () => {
+      if (!current()) return;
+      W.terminate(); W = null;
+      done(computeView(K, data, st, R));
+    };
+    W.onmessage = e => {
+      if (!current() || e.data.id !== id) return;
+      if (e.data.err) return failed();
+      if (e.data.rows) {
+        q('lap').textContent = fmtL(e.data.rows[0].lap);
+        cmpTable(e.data.rows);
+        const table = q('cmpTable')?.querySelector('table');
+        if (table) {
+          const ranking = [...e.data.rows].sort((a,b)=>a.lap-b.lap);
+          table.createCaption().textContent = ranking.map((r,i)=> (i+1)+'. '+r.car+' '+fmtL(r.lap)).join(' · ');
+        }
+        return;
+      }
+      done(unpack(e.data.v));
+    };
+    W.onerror = failed;
     W.postMessage({id, state: st});
   };
   if (q('driver')) q('driver').addEventListener('change', e => { state.driver = e.target.value; state.drvTel = null; update(); });
@@ -1827,7 +1918,8 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
 // (Spa, Silverstone) never freezes the page. The page data comes once; each message after it is one state.
 function lapsimWorker(K, computeView, R) {
   let data = null;
-  self.onmessage = e => { const m = e.data; if (m.data) { data = m.data; return; }
+  self.onmessage = e => { const m = e.data; if (m.data) { data = m.data; R.laps = new Map(); R.lastLine = null; return; }
+    R.progress = rows => self.postMessage({id:m.id,rows});
     try { const v = computeView(K, data, m.state, R), o = v.mapArgs && v.mapArgs[2], f = o && o.renumber; // functions cannot be posted: send the renumber's numbers
       if (f) v.mapArgs[2] = Object.assign({}, o, {renumber: {rn: f.rn, nT: f.nT}});
       self.postMessage({id: m.id, v}); } catch (err) { self.postMessage({id: m.id, err: String(err && err.message || err)}); } };

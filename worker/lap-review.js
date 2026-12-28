@@ -263,19 +263,16 @@ export function lapReview(notes, result, t, el, btn, colors, traces) {
       track.style.cursor="crosshair";
       track.prepare=prepare;
     }
-    const lines = speeds.map((v) =>
-      Array.from({ length: n + 1 }, (_, i) => [X(i), Y(v[i % n])]),
-    );
-    function paint() {
-      const i = +slider.value,
-        j = i % n;
-      c.clearRect(0, 0, 960, 340);
-      c.font = "24px monospace";
-      c.fillStyle = "#bbc9ca";
+    let background;
+    function plot() {
+      background = chart.cloneNode(false);
+      const ctx = background.getContext("2d");
+      ctx.font = "24px monospace";
+      ctx.fillStyle = "#bbc9ca";
       for (let y = 0; y <= ymax * 3.6; y += 100) {
-        c.fillText(String(y), 10, Y(y / 3.6) + 7);
+        ctx.fillText(String(y), 10, Y(y / 3.6) + 7);
         draw(
-          c,
+          ctx,
           [
             [78, Y(y / 3.6)],
             [948, Y(y / 3.6)],
@@ -284,7 +281,14 @@ export function lapReview(notes, result, t, el, btn, colors, traces) {
           2,
         );
       }
-      lines.forEach((line, k) => draw(c, line, colors[k], 4));
+      speeds.forEach((v,k) => draw(ctx,
+        Array.from({length:n+1}, (_,i)=>[X(i),Y(v[i%n])]), colors[k], 4));
+    }
+    function paint() {
+      const i = +slider.value, j = i % n;
+      if (!background) plot();
+      c.clearRect(0, 0, 960, 340);
+      c.drawImage(background,0,0);
       draw(
         c,
         [
@@ -308,20 +312,21 @@ export function lapReview(notes, result, t, el, btn, colors, traces) {
       }
       const lead = Math.min(...traces.map((a) => a[i]));
       const distance = Math.round((i / n) * length) + " m";
-      read.replaceChildren(el("b", "", distance));
+      if (!read.children.length) read.append(el("b", "", distance));
+      read.firstElementChild.textContent = distance;
       rows.forEach((row, k) => {
         dot(c, X(i), Y(speeds[k][j]), colors[k], 8);
-        const item = el(
-          "span",
-          "",
-          row.car +
+        let item = read.children[k+1];
+        if (!item) {
+          item = el("span", "", "");
+          item.style.borderInlineStart = "4px solid " + colors[k];
+          read.append(item);
+        }
+        item.textContent = row.car +
             "   " +
             Math.round(speeds[k][j] * 3.6) +
             " km/h   " +
-            signed(traces[k][i] - lead),
-        );
-        item.style.borderInlineStart = "4px solid " + colors[k];
-        read.append(item);
+            signed(traces[k][i] - lead);
       });
       slider.setAttribute("aria-valuetext", Array.from(read.children,x=>x.textContent).join(", "));
     }

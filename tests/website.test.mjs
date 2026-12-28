@@ -3,6 +3,14 @@ import {test} from 'node:test';
 import worker from '../worker/index.js';
 import {championships} from '../worker/website.js';
 const get=(path,method='GET')=>worker.fetch(new Request('https://test'+path,{method}),{});
+test('lap analysis loads separately from the shared page script',async()=>{
+ const shell=await (await get('/assets/ui-motion.js')).text();
+ assert.doesNotMatch(shell,/function lapReview\(/);
+ const path=shell.match(/\/assets\/lap-review\.js\?v=[a-z0-9]+/)[0];
+ const r=await get(path);
+ assert.equal(r.status,200);
+ assert.match(await r.text(),/export default function lapReview/);
+});
 test('each registered championship card reaches its working page and unknown routes stay 404',async()=>{
  const home=await (await get('/')).text();
  assert.match(home,/라이브타이밍은/);assert.match(home,/당신은 화면 속 휠투휠에 집중하세요/);
