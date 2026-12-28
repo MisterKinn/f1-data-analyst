@@ -5,6 +5,9 @@ import { lapsimScript, simulationPage } from "../worker/simulation.js";
 import { firstViewState } from "../worker/lapsim/view-keys.js";
 import { websiteRoute } from "../worker/website.js";
 import { lapsimF1Poles } from "../worker/lapsim/f1-poles-data.js";
+import { popularPair } from "../worker/popular-pair.js";
+import { featuredRaces } from "../worker/grid.js";
+import { lapPreview } from "../worker/simulation.js";
 
 test("trace preserves lap and each sector boundary, including unequal speed", () => {
   const series = sectorTrace(
@@ -30,9 +33,32 @@ const data = JSON.parse(
 const view = (car, extra = {}) =>
   computeView(K, data, { ...firstViewState(data, car), ...extra }, R);
 
+test("featured matches and both Monza directions have finite publishing scope", () => {
+  for(const pair of featuredRaces) assert.ok(popularPair(...pair));
+  assert.ok(popularPair("monza","2025","2026"));
+  assert.ok(popularPair("monza","2026","2025"));
+  assert.ok(!popularPair("monza","2026","wec-lmh"));
+});
+
+test("card-only simulation matches a three-car manual run and filters invalid inputs", () => {
+  const p=new URLSearchParams("track=monza&car=2025&vs=2026&vs2=wec-lmh&weather=20,31,50,1000,2,90&private=example");
+  const {query,manual}=lapPreview(p,"en");
+  assert.ok(!("private" in query));
+  const actual=simulationPage({...query,manual},"en",null,null,query.vs);
+  const full=view("2025",{compareIds:[query.vs,query.vs2],manual,mode:"manual"});
+  assert.deepEqual(actual,full.cmpRows);
+  assert.deepEqual(full.review.spreads,[null,null,null]);
+  for(const [key,value] of [["car","constructor"],["vs","2025"],["track","unknown"],["weather","20,31,50,1000,2,360"]]){
+    const bad=new URLSearchParams(p);
+    bad.set(key,value);
+    assert.equal(lapPreview(bad,"en"),undefined);
+  }
+});
+
 test("review compares the pole with the pre-correction lap and skips incompatible conditions", () => {
   const v = view("2025", { compareIds: ["2026"] });
   assert.deepEqual(v.review.measured, lapsimF1Poles.monza[2025].sectors);
+  assert.equal(v.review.spreads[1],v.cmpRows[1].lap*data.cars["2026"].unc.pct/100);
   assert.ok(
     Math.abs(v.review.sectors.reduce((a, b) => a + b, 0) - v.review.raw) < 1e-8,
   );

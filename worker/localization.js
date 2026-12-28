@@ -1,6 +1,12 @@
 import {setupTranslations} from './briefing-guide.js';
 // Explicit translations shared by server markup and dynamic browser updates.
 export const translations = {
+ "다른 차로 재대결":"Change rival",
+ "서킷 · 차 변경":"Circuit & cars",
+ "주행 설정":"Lap settings",
+ "코너 선택":"Select a turn",
+ "진한 색일수록 해당 구간에서 번 시간이 큽니다. 지도를 누르거나 코너를 선택하세요.":"Stronger color means a larger local gain. Tap the map or select a turn.",
+ "모델 랩타임과 구간별 격차, 코너 속도를 비교해 보세요.":"Compare simulated laps, sector gaps and corner speeds.",
  "어디서 승부가 갈렸을까요?":"Where was the gap made?",
  "속도 그래프와 누적 격차":"Speed and cumulative gap",
  "실제 예선과 모델 비교":"Qualifying vs model",

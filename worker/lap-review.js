@@ -122,6 +122,18 @@ export function lapReview(notes, result, t, el, btn, colors, traces) {
       breakdown.append(item);
     });
     recap.append(breakdown);
+    const widths = [first,next].map(i=>review.spreads?.[i]);
+    if (!result.modified && widths.every(x=>Number.isFinite(x) && x>0)) {
+      const overlap = delta <= widths[0]+widths[1];
+      const band = el("p","lap-range",
+        (overlap ? t("박빙 · 두 차의 모델 오차 범위가 겹칩니다. ","Close call · the model ranges overlap. ") : "") +
+        t("랩별 모델 오차 범위 (1σ) ","Model spread by lap (1σ) ") +
+        [first,next].map((i,k)=>rows[i].car+" ±"+widths[k].toFixed(3)+" s").join(" / "));
+      if(overlap) band.classList.add("lap-close");
+      recap.append(band);
+      if(overlap) hint(recap,t("두 랩의 범위를 비교했습니다. 격차 자체의 신뢰구간은 검증되지 않았습니다.",
+        "This compares individual lap ranges. The gap itself has no validated confidence interval."));
+    }
     hint(
       recap,
       t(
@@ -154,7 +166,7 @@ export function lapReview(notes, result, t, el, btn, colors, traces) {
     slider.max = n;
     slider.value = 0;
     slider.setAttribute("aria-label", t("주행 위치", "Lap position"));
-    if (map?.x?.length === n) wrap.append(track);
+    if (map?.x?.length === n && map.y?.length === n) wrap.append(track);
     wrap.append(chart);
     d.append(wrap, slider, read);
     hint(
@@ -186,7 +198,8 @@ export function lapReview(notes, result, t, el, btn, colors, traces) {
       ctx.lineWidth = 3;
       ctx.stroke();
     };
-    let points = [];
+    let points = [], base, turn;
+    const section = el("p","lap-turn");
     if (track.parentNode) {
       const lo = Math.min(...map.x),
         bottom = Math.min(...map.y),
@@ -197,6 +210,58 @@ export function lapReview(notes, result, t, el, btn, colors, traces) {
         240 + (x - lo - w / 2) * scale,
         170 - (map.y[i] - bottom - h / 2) * scale,
       ]);
+      // Cache the colored path once per view. Each stroke measures local time
+      // gained over equal distance, independent of the running lead.
+      const point = i => points[(i+review.offset)%n];
+      const path = Array.from({length:n+1},(_,i)=>point(i));
+      const gains = Array.from({length:n},(_,i)=>at(i+1)-at(i));
+      const scaleGain = Math.max(1e-9,gains.map(Math.abs).sort((a,b)=>a-b)[Math.floor(n*.95)]);
+      const legend=el("div","lap-values");
+      [first,next].forEach((i,k)=>{
+        const item=el("span","",rows[i].car+t(" 우세"," faster"));
+        item.style.borderInlineStart="4px solid "+colors[k];
+        legend.append(item);
+      });
+      wrap.before(legend);
+      hint(d,t("진한 색일수록 해당 구간에서 번 시간이 큽니다. 지도를 누르거나 코너를 선택하세요.",
+        "Stronger color means a larger local gain. Tap the map or select a turn."));
+      function prepare() {
+        if(base) return;
+        base=el("canvas");base.width=480;base.height=340;
+        const ctx=base.getContext("2d");
+        draw(ctx,path,"#34444a",11);
+        ctx.lineCap="round";
+        gains.forEach((v,i)=>{
+          ctx.globalAlpha=Math.min(1,Math.abs(v)/scaleGain);
+          draw(ctx,[path[i],path[i+1]],colors[v>=0?0:1],9);
+        });
+      }
+      const turns=(result.corners||[]).filter(c=>c.s>=0&&c.s<=length);
+      const pick=el("select","lap-pick");
+      pick.setAttribute("aria-label",t("코너 선택","Select a turn"));
+      pick.append(el("option","",t("코너 선택","Select a turn")));
+      turns.forEach(c=>pick.append(el("option","","T"+c.number+(c.letter||"")+" · "+Math.round(c.s)+" m")));
+      function select(k) {
+        pick.selectedIndex=k+1;turn=turns[k];
+        if(turn) slider.value=Math.round(turn.s/length*n);
+        paint();
+      }
+      pick.onchange=()=>select(pick.selectedIndex-1);
+      if(turns.length) d.append(pick,section);
+      track.onclick=e=>{
+        const b=track.getBoundingClientRect(),s=Math.min(b.width/480,b.height/340);
+        const x=240+(e.clientX-b.left-b.width/2)/s,y=170+(e.clientY-b.top-b.height/2)/s;
+        let best=Infinity,pos=0;
+        path.forEach(([a,b],i)=>{const dist=(a-x)**2+(b-y)**2;if(dist<best){pos=i;best=dist;}});
+        slider.value=pos;
+        const dist=c=>Math.abs(c.s-pos/n*length);
+        const nearest=turns.reduce((k,c,i)=>dist(c)<(k<0?75:dist(turns[k]))?i:k,-1);
+        select(nearest);
+      };
+      slider.addEventListener("input",()=>{pick.selectedIndex=0;turn=null;});
+      d.addEventListener("toggle",()=>{if(d.open)prepare();});
+      track.style.cursor="crosshair";
+      track.prepare=prepare;
     }
     const lines = speeds.map((v) =>
       Array.from({ length: n + 1 }, (_, i) => [X(i), Y(v[i % n])]),
@@ -231,8 +296,15 @@ export function lapReview(notes, result, t, el, btn, colors, traces) {
       );
       if (points.length) {
         m.clearRect(0, 0, 480, 340);
-        draw(m, [...points, points[0]], "#a0b1b5", 8);
-        dot(m, ...points[(j + review.offset) % n], "#00e5cc", 13);
+        track.prepare();
+        m.drawImage(base,0,0);
+        dot(m, ...points[(j + review.offset) % n], "#fff", 11);
+        section.textContent="";
+        if(turn){
+          const span=Math.max(1,Math.round(75*n/length)),a=Math.max(0,i-span),b=Math.min(n,i+span);
+          section.textContent=t("코너 전후 ","Around the turn ") + Math.round((b-a)*length/n)+" m · "+
+            rows[first].car+" − "+rows[next].car+"  "+signed(at(a)-at(b));
+        }
       }
       const lead = Math.min(...traces.map((a) => a[i]));
       const distance = Math.round((i / n) * length) + " m";
@@ -251,21 +323,37 @@ export function lapReview(notes, result, t, el, btn, colors, traces) {
         item.style.borderInlineStart = "4px solid " + colors[k];
         read.append(item);
       });
-      slider.setAttribute("aria-valuetext", read.innerText);
+      slider.setAttribute("aria-valuetext", Array.from(read.children,x=>x.textContent).join(", "));
     }
     const move = (e) => {
       const b = chart.getBoundingClientRect();
       slider.value = Math.round(
         ((((e.clientX - b.left) * 960) / b.width - 78) / 870) * n,
       );
-      paint();
+      slider.dispatchEvent(new Event("input"));
     };
-    chart.onpointerdown = (e) => {
-      if (chart.hasPointerCapture(e.pointerId) || e.isTrusted)
-        chart.setPointerCapture(e.pointerId);
-      move(e);
+    let gesture, frame;
+    chart.onpointerdown = e => {
+      if(e.pointerType==="touch") gesture={x:e.clientX,y:e.clientY,id:e.pointerId};
+      else move(e);
     };
-    chart.onpointermove = move;
+    chart.onpointermove = e => {
+      if(e.pointerType==="touch") {
+        if(gesture?.id!==e.pointerId) return;
+        if(!gesture.drag){
+          const dx=Math.abs(e.clientX-gesture.x),dy=Math.abs(e.clientY-gesture.y);
+          if(Math.max(dx,dy)<7) return;
+          if(dy>dx){gesture=null;return;}
+          gesture.drag=true;
+        }
+      }
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(()=>move(e));
+    };
+    chart.onpointerup=e=>{
+      if(gesture?.id===e.pointerId){cancelAnimationFrame(frame);move(e);gesture=null;}
+    };
+    chart.onpointercancel=()=>{gesture=null;cancelAnimationFrame(frame);};
     slider.oninput = paint;
     d.ontoggle = () => {
       if (d.open) paint();
@@ -285,6 +373,7 @@ export function lapReview(notes, result, t, el, btn, colors, traces) {
     const gap = model.map((x, i) => x - actual[i]);
     const biggest = gap.map(Math.abs).indexOf(Math.max(...gap.map(Math.abs)));
     const total = actual.reduce((a, b) => a + b, 0);
+    d.querySelector("summary").append(" · "+signed(review.raw-total)+" ("+((review.raw-total)/total*100).toFixed(2)+"%)");
     d.append(
       el(
         "p",

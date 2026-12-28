@@ -602,7 +602,14 @@ export function gridClient(lapReview, sectorTrace) {
       if (i) text("+"+(row.lap-rows[rank[0]].lap).toFixed(3),left+(three?22:width*.61),three?821:800,32,muted,width*.31,true);
     });
     bands.forEach((i,k)=>rect(64+k*1072/bands.length,850,1072/bands.length-2,16,colors[i]));
-    text(t("구간별 우세  ·  출발 → 결승","Quickest by segment  ·  start → finish"),64,906,25,muted);
+    const sectors=rank.slice(0,2).map(i=>rows[i].sectors);
+    let summary="";
+    if(sectors.length===2 && sectors.every(s=>s?.length===3)){
+      const gaps=sectors[1].map((x,i)=>x-sectors[0][i]),best=Math.max(...gaps);
+      if(best>=.0005)summary="P1  ·  S"+(gaps.indexOf(best)+1)+"   "+best.toFixed(3)+t("초 획득"," s gained");
+    }
+    text(t("구간별 우세  ·  출발 → 결승","Quickest by segment  ·  start → finish"),64,906,25,muted,520);
+    if(summary)text(summary,640,906,26,ink,488);
     const [a,b] = rank.map(i=>rows[i]);
     if (a.sectors?.length===3 && b?.sectors?.length===3) {
       text(t("구간별 기록 차이","Sector gaps"),64,971,27,muted);
@@ -1013,6 +1020,9 @@ export function gridClient(lapReview, sectorTrace) {
       const garage = el("a", "pill", t("고스트 레이스", "Ghost race"));
       garage.href = "/garage?" + new URLSearchParams({track: url.searchParams.get("track"), vs: car});
       actions.append(garage);
+      if(rows.length>1)actions.append(btn(t("다른 차로 재대결","Change rival"),()=>{
+        $(".grid-controls")?.dispatchEvent(new Event("lap-rematch"));
+      }));
     }
     const copy = async (b, value) => {
       try {
@@ -1154,7 +1164,7 @@ export function gridClient(lapReview, sectorTrace) {
     const card=(rank,bands)=>{
       if(home||result.partial||result.modified)return;
       const link=new URL("/simulation",location.origin);
-      for(const key of ["track","car","vs","vs2","weather"])if(url.searchParams.get(key))link.searchParams.set(key,url.searchParams.get(key));
+      for(const key of ["track","car","vs","vs2","weather","evo"])if(url.searchParams.get(key))link.searchParams.set(key,url.searchParams.get(key));
       if(rows.length>1)link.hash="compare";
       shareRace(actions,rows,rank,bands,link.href,track);
     };

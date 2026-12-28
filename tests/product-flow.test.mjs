@@ -50,6 +50,11 @@ test("social cards decode and use distinct pixels for results and invites", asyn
   assert.ok(!result.equals(invite));
   for (const [track, car, vs] of featuredRaces)
     await png("mode=lap&" + new URLSearchParams({ track, car, vs }));
+  const custom="track=monza&car=2025&vs=2026&vs2=wec-lmh&weather=20,31,50,1000,2,90";
+  const head=(await (await get("/simulation?"+custom+"&private=example")).text()).split("</head>")[0];
+  assert.match(head,/og:image[^>]+race-card\.png[^>]+vs2=wec-lmh[^>]+mode=lap/);
+  assert.doesNotMatch(head,/private=example/);
+  assert.ok(!(await png("mode=lap&"+custom)).equals(await png("mode=lap&track=monza&car=2025&vs=2026")));
   assert.equal(
     (await get("/race-card.png?mode=lap&track=invalid")).status,
     404,

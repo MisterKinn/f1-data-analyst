@@ -59,6 +59,7 @@ import {lapsimMapShape} from './lapsim/map-shape-data.js';
 import {lapsimKerbUse} from './lapsim/kerb-use-data.js';
 import {lapsimTrackBumps} from './lapsim/track-bumps-data.js';
 import {viewHash, canonJson, viewBuildKey, carStartOptions, firstViewState} from './lapsim/view-keys.js';
+import {popularPair} from './popular-pair.js';
 import {deltaPmOn, deltaPmData} from './lapsim/delta-intervals.js';
 const DPM_T = {ko: {lap: '랩 범위(90 %, 홀드아웃)', cmp: '차량 간 차이 검증', drs: 'DRS 차이 검증', sm: '스트레이트 모드 차이 검증', checked: '검증됨', unchecked: '검증 안 됨', stale: '재계산 필요(캘리브레이션 변경)', ratio: '실측/모델 비율'},
   en: {lap: 'Lap range (90 %, held-out)', cmp: 'Car-vs-car Δ check', drs: 'DRS Δ check', sm: 'Straight Mode Δ check', checked: 'checked', unchecked: 'unchecked', stale: 'stale (calibration changed)', ratio: 'measured / model ratio'}};
@@ -343,6 +344,23 @@ export function circuitFit(car, vs, start=0) {
   return result;
 }
 
+export function lapPreview(p, lang) {
+  const track=p.get('track'), car=p.get('car'), vs=p.get('vs'), vs2=p.get('vs2');
+  if (!vs || !car || !Object.hasOwn(lapsimTracks,track)) return;
+  const cars=carsFor(track,lang), ids=vs2 ? [car,vs,vs2] : [car,vs];
+  if (new Set(ids).size !== ids.length || ids.some(id=>!Object.hasOwn(cars,id))) return;
+  const query={track,car,vs};
+  if (vs2) query.vs2=vs2;
+  if (p.get('evo')==='0') query.evo='0';
+  let manual;
+  if (p.has('weather')) {
+    const parts=p.get('weather').split(','), bounds=[[-5,45],[5,65],[0,100],[760,1040],[0,15],[0,359]];
+    if (parts.length!==6 || parts.some((s,i)=>!s.trim() || !(+s>=bounds[i][0] && +s<=bounds[i][1]))) return;
+    query.weather=parts.map(Number).join(',');
+    manual=Object.fromEntries(['airTempC','trackTempC','humidityPct','pressureHpa','windSpeed','windFromDeg'].map((k,i)=>[k,+parts[i]]));
+  }
+  return {query,manual,title:ids.map(id=>cars[id].label).join(' vs ')+' · '+trackName(track,lang)};
+}
 export function simulationPage(query = {}, lang = 'ko', liveEnergy = null, firstView = null, previewRival = '') {
   lang = lang === 'en' ? 'en' : 'ko';
   const t = T[lang], ids = trackOrder(lapsimTracks);
@@ -383,7 +401,7 @@ export function simulationPage(query = {}, lang = 'ko', liveEnergy = null, first
   // first render on the server with the same code the browser uses
   // firstView (first-view job, stage 4): the stored view of this car's first view, so the page arrives as the browser will show it
   const stored = firstView && firstView(data, carId);
-  const view = stored ? storedPaint(stored, data) : computeView(K, data, {carId, compareId: previewRival, cardOnly: !!previewRival, mode: 'real', manual: null, active: {}, strength: 1, evo: null, ...carStartOptions(data, carId)}, {renderMap, renderTrace, evolutionDelta, evolutionCurve, lineTrack, brakeZones, lapChannels});
+  const view = stored ? storedPaint(stored, data) : computeView(K, data, {carId, compareIds: previewRival ? [previewRival,query.vs2] : [], cardOnly: !!previewRival, mode: previewRival && query.manual ? 'manual' : 'real', manual: query.manual || null, active: {}, strength: 1, evo: null, ...carStartOptions(data, carId)}, {renderMap, renderTrace, evolutionDelta, evolutionCurve, lineTrack, brakeZones, lapChannels});
   if (previewRival) return view.cmpRows;
   const options = ids.map(k => `<option value="${esc(k)}"${k === id ? ' selected' : ''}>${esc(trackLabel(k, lapsimTracks[k]))}</option>`).join('');
   // cascade: series → rules/class (the car models of that series); series without a model yet are listed as coming soon
@@ -1010,6 +1028,8 @@ function computeView(K, data, state, R) {
   const real = data.conds[condKey];
   const sameConditions = state.mode === 'real' && !active.length;
   const review = {offset:kS, raw:raw.lapTime, sectors:sectors ? secOf(raw) : null,
+    spreads:allIds.map((k,i)=>sameConditions && !state.driver && data.cars[k].unc?.pct > 0
+      ? cmpRows[i].lap * data.cars[k].unc.pct / 100 : null),
     // Projected seasons can inherit another year's track correction.
     measured:sameConditions && !sel.series && ['2025','2026'].includes(state.carId) && sel.fix && !state.driver
       ? sel.fix.real : null};
@@ -1558,7 +1578,12 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
       worker.postMessage({id:1,state:snapshot});
     });
   }
-  try { if (src && typeof Worker === 'function') { W = new Worker(src); W.postMessage({data}); } } catch (e) { W = null; }
+  let workerTried=false;
+  function ensureWorker() {
+    if (workerTried) return;
+    workerTried=true;
+    try { if (src && typeof Worker === 'function') { W = new Worker(src); W.postMessage({data}); } } catch (e) { W = null; }
+  }
   const busy = on => { const m = q('map'); if (m) { m.style.transition = 'opacity .25s .15s'; m.style.opacity = on ? '.55' : ''; } }; // quiet "calculating" state
   // first-view job (owner 2026-11-18): a stored view (GitHub Pages, scripts/sim/precompute-views.mjs) is used when its build and state
   // are exactly this page's; a missing, different or slow (1 s: the worker needs 1.4-2.9 s for a first view, and a cold
@@ -1569,22 +1594,44 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
   const stored = (st, then) => { if (!BUILD || typeof fetch !== 'function') { then(null); return; }
     const key = canonJson(st), ac = typeof AbortController === 'function' ? new AbortController() : null, tm = setTimeout(() => ac && ac.abort(), 1000);
     fetch(VIEWS + BUILD + '/' + viewHash(key) + '.json', ac ? {signal: ac.signal} : {}).then(r => r.ok ? r.json() : null).then(j => { clearTimeout(tm); then(j && j.build === BUILD && j.state === key ? unpack(j.v) : null); }, () => { clearTimeout(tm); then(null); }); };
+  // Keep six completed views across in-page circuit changes. No persistent storage.
+  const recent = window.kbLapViews ||= new Map();
+  let inflight;
   const viewOf = (st, done) => {
-    const id = ++wid; busy(true);
-    if (W && !lastView && document.querySelector('.grid-duel')) {
-      // Start local work during the cache lookup. Only the first valid result paints.
-      let settled = false;
-      const accept = v => {
-        if (!v || settled || id !== wid || life?.signal.aborted) return;
-        settled = true;
-        busy(false);
-        done(v);
-      };
-      stored(st, accept);
-      live(st, accept, id);
-      return;
-    }
-    stored(st, sv => { if (id !== wid) return; if (sv) { busy(false); done(sv); return; } live(st, done, id); });
+    const key = BUILD && BUILD + ':' + canonJson(st);
+    if (key && inflight === key) return;
+    const id = ++wid, initial = !lastView;
+    inflight = key;
+    const hit = key && recent.get(key);
+    let settled = false, timer;
+    const current = () => !settled && id === wid && !life?.signal.aborted;
+    const accept = (v, source) => {
+      if (!current() || !v) return;
+      settled = true; inflight = null; clearTimeout(timer);
+      if (key) {
+        recent.delete(key); recent.set(key,v);
+        if (recent.size > 6) recent.delete(recent.keys().next().value);
+      }
+      busy(false);
+      q('map').dataset.lapSource = source;
+      done(v);
+    };
+    if (hit) return accept(hit,'memory');
+    busy(true);
+    const snapshot = {...st, manual:{...st.manual}, active:{...st.active}, evo:{...st.evo, over:{...st.evo.over}}};
+    let started = false;
+    const calculate = () => {
+      if (started || !current()) return;
+      started = true;
+      ensureWorker();
+      live(snapshot,v=>accept(v,'local'),id);
+    };
+    // Custom runs are never published. Don't wait for a guaranteed miss.
+    if (!BUILD || st.mode !== 'real' || st.driver || st.fc || st.drvTel ||
+        Object.keys(st.active).length || st.compareIds?.length > 1 ||
+        (st.compareIds?.length && !popularPair(data.id,st.carId,st.compareIds[0]))) return calculate();
+    timer = setTimeout(calculate, initial ? 140 : 80);
+    stored(snapshot,v=>v ? accept(v,'published') : calculate());
   };
   const live = (st, done, id) => {
     if (!W) { busy(false); done(computeView(K, data, st, R)); return; }
@@ -1788,7 +1835,7 @@ function lapsimWorker(K, computeView, R) {
 let scriptText = null;
 export function lapsimScript() {
   // powertrain() lives outside lapsimKernel() and simulateLap calls it: it must be in the browser script too
-  if (!scriptText) scriptText = '(()=>{const powertrain=' + powertrain.toString() + ';const K=(' + lapsimKernel.toString() + ')();const lapChannels=' + lapChannels.toString() + ';const blendLine=' + blendLine.toString() + ';const blendOff=' + blendOff.toString() + ';const renderMap=' + renderMap.toString() + ';const renderTrace=' + renderTrace.toString() + ';const evolutionDelta=' + evolutionDelta.toString() + ';const evolutionCurve=' + evolutionCurve.toString() + ';const lineTrack=' + lineTrack.toString() + ';const brakeZones=' + brakeZones.toString() + ';const telGaps=' + telGaps.toString() + ';const computeView=' + computeView.toString() + ';const lapsimWorker=' + lapsimWorker.toString() + ';const viewHash=' + viewHash.toString() + ';const canonJson=' + canonJson.toString() + ';const viewBuildKey=' + viewBuildKey.toString() + ';const carStartOptions=' + carStartOptions.toString() + ';(' + lapsimClient.toString() + ')(K,computeView,renderMap,renderTrace,evolutionDelta,evolutionCurve,lineTrack,brakeZones,lapChannels,blendLine,blendOff,typeof document!==\'undefined\'&&document.currentScript&&document.currentScript.src);})();';
+  if (!scriptText) scriptText = '(()=>{const powertrain=' + powertrain.toString() + ';const K=(' + lapsimKernel.toString() + ')();const lapChannels=' + lapChannels.toString() + ';const blendLine=' + blendLine.toString() + ';const blendOff=' + blendOff.toString() + ';const renderMap=' + renderMap.toString() + ';const renderTrace=' + renderTrace.toString() + ';const evolutionDelta=' + evolutionDelta.toString() + ';const evolutionCurve=' + evolutionCurve.toString() + ';const lineTrack=' + lineTrack.toString() + ';const brakeZones=' + brakeZones.toString() + ';const telGaps=' + telGaps.toString() + ';const computeView=' + computeView.toString() + ';const lapsimWorker=' + lapsimWorker.toString() + ';const popularPair=' + popularPair.toString() + ';const viewHash=' + viewHash.toString() + ';const canonJson=' + canonJson.toString() + ';const viewBuildKey=' + viewBuildKey.toString() + ';const carStartOptions=' + carStartOptions.toString() + ';(' + lapsimClient.toString() + ')(K,computeView,renderMap,renderTrace,evolutionDelta,evolutionCurve,lineTrack,brakeZones,lapChannels,blendLine,blendOff,typeof document!==\'undefined\'&&document.currentScript&&document.currentScript.src);})();';
   return scriptText;
 }
 export function lapsimScriptVersion() {

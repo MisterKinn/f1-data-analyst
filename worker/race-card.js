@@ -1,5 +1,5 @@
 import { grandPrix, challengeQuery, raceQuery } from "./grand-prix.js";
-import { simulationPage } from "./simulation.js";
+import { simulationPage, lapPreview } from "./simulation.js";
 import { featuredRaces } from "./grid.js";
 
 export function featuredPair(p) {
@@ -9,12 +9,13 @@ export function featuredPair(p) {
 }
 export function raceShare(path, p, race, en) {
   if (path === "/simulation") {
-    const pair = featuredPair(p);
-    if (!pair) return;
-    const [track, car, vs, ko, name, title] = pair;
-    const query = String(new URLSearchParams({ track, car, vs }));
+    const preview = lapPreview(p,en ? "en" : "ko");
+    if (!preview) return;
+    const pair = !preview.query.vs2 && featuredPair(p);
+    const query = String(new URLSearchParams(preview.query));
     return {
-      title: title + " · " + (en ? name : ko) + " | LapSim",
+      title: (pair ? pair[5]+" · "+pair[en ? 4 : 3] : preview.title) + " | LapSim",
+      description: en ? "Compare simulated laps, sector gaps and corner speeds." : "모델 랩타임과 구간별 격차, 코너 속도를 비교해 보세요.",
       query,
       image: query + "&mode=lap",
     };
@@ -125,10 +126,10 @@ export async function raceCard(request) {
     lap = p.get("mode") === "lap";
   let race;
   if (lap) {
-    const pair = featuredPair(p);
-    if (pair) {
-      const [track, car, vs] = pair;
-      const rows = simulationPage({ track, car }, "en", null, null, vs)
+    const preview = lapPreview(p,"en");
+    if (preview) {
+      const { track, vs } = preview.query;
+      const rows = simulationPage({ ...preview.query, manual:preview.manual }, "en", null, null, vs)
         .map((r) => ({
           label: r.car
             .replace(/^2027 .*/, "F1 2027 EST")
@@ -147,7 +148,7 @@ export async function raceCard(request) {
     "x-robots-tag": "noindex",
   };
   if (request.method === "HEAD") return new Response(null, { headers });
-  const challenge = p.get("challenge") === "1",
+  const challenge = !lap && p.get("challenge") === "1",
     rows = race.rows;
   const tag =
     race.track +

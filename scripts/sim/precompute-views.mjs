@@ -9,6 +9,7 @@
 //   --check: recompute a random share of the views in <dir> (and every F1 view of Spa, Silverstone and Suzuka) in this fresh process
 //            and exit 1 on any difference.
 import {mkdirSync, writeFileSync, readFileSync, readdirSync} from 'node:fs';
+import {popularPair} from '../../worker/popular-pair.js';
 import {simulationPage, lapsimScript, lapsimScriptVersion} from '../../worker/simulation.js';
 import {lapsimTracks, lapsimExtraTracks} from '../../worker/lapsim/tracks-data.js';
 import {viewHash, canonJson, viewBuildKey, firstViewState} from '../../worker/lapsim/view-keys.js';
@@ -26,16 +27,21 @@ const cars = data => Object.keys(data.cars).filter(k => !k.startsWith('gt3-') &&
 // JSON writes -0 as 0 (telemetry lanes hold -0): keep it, so the file parses back to the exact numbers
 const exactJson = x => JSON.stringify(x, (k, y) => Object.is(y, -0) ? '\u0000NEG0' : y).replaceAll('"\\u0000NEG0"', '-0');
 
+function pageState(data, car, vs) {
+  const state = firstViewState(data, car);
+  if (vs) Object.assign(state, {view:'compare',compareIds:[vs]});
+  return state;
+}
 if (checkAt >= 0) {
   const dir = args[checkAt + 1], share = Number(args[checkAt + 2] ?? 0.03), must = ['spa-francorchamps', 'silverstone', 'suzuka'];
   const rows = readdirSync(dir).filter(f => /^manifest-.*\.json$/.test(f)).flatMap(f => JSON.parse(readFileSync(dir + '/' + f, 'utf8')));
-  const pick = rows.filter(r => (must.includes(r.track) && /^20\d\d$/.test(r.car)) || Math.random() < share);
+  const pick = rows.filter(r => r.vs || (must.includes(r.track) && /^20\d\d$/.test(r.car)) || Math.random() < share);
   let bad = 0, last = '';
   for (const r of pick) {
     const text = pageData(simulationPage({track: r.track}, r.lang)), data = JSON.parse(text);
     if (viewBuildKey(version, text) !== r.build) { console.log('build changed', r.track, r.lang); bad++; continue; }
     if (last !== r.track + r.lang) { self.onmessage({data: {data}}); last = r.track + r.lang; }
-    const stored = JSON.parse(readFileSync(dir + '/' + r.file, 'utf8')), state = firstViewState(data, r.car);
+    const stored = JSON.parse(readFileSync(dir + '/' + r.file, 'utf8')), state = pageState(data, r.car, r.vs);
     if (stored.state !== canonJson(state) || exactJson(viewOf(data, state)) !== exactJson(stored.v)) { console.log('DIFFERENT', r.track, r.lang, r.car); bad++; }
   }
   console.log(`checked ${pick.length} of ${rows.length} views, ${bad} different`);
@@ -47,12 +53,14 @@ const ids = [...Object.keys(lapsimTracks), ...Object.keys(lapsimExtraTracks)].so
 for (const track of ids) for (const lang of ['ko', 'en']) {
   const text = pageData(simulationPage({track}, lang)), data = JSON.parse(text), build = viewBuildKey(version, text);
   self.onmessage({data: {data}}); mkdirSync(out + '/' + build, {recursive: true});
-  for (const car of cars(data)) {
-    const state = firstViewState(data, car), key = canonJson(state), t0 = performance.now(), v = viewOf(data, state), ms = Math.round(performance.now() - t0);
+  const idsForTrack = cars(data);
+  const jobs = idsForTrack.flatMap(car => [undefined,...idsForTrack.filter(vs=>popularPair(track,car,vs))].map(vs=>({car,vs})));
+  for (const {car,vs} of jobs) {
+    const state = pageState(data, car, vs), key = canonJson(state), t0 = performance.now(), v = viewOf(data, state), ms = Math.round(performance.now() - t0);
     const file = build + '/' + viewHash(key) + '.json';
     writeFileSync(out + '/' + file, exactJson({build, state: key, v}));
-    rows.push({track, lang, car, build, file, ms});
+    rows.push({track, lang, car, vs, build, file, ms});
   }
-  console.log(track, lang, cars(data).length, 'views');
+  console.log(track, lang, jobs.length, 'views');
 }
 writeFileSync(out + '/manifest-' + k + '.json', JSON.stringify(rows));
