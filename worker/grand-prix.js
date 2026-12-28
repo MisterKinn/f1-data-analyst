@@ -594,7 +594,7 @@ function raceClient() {
     elapsed = duration;
     pause();
     draw();
-    q("#report").scrollIntoView({ block: "nearest" });
+    q("#report").scrollIntoView({ block: "nearest", behavior: "instant" });
   };
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) pause();
@@ -604,6 +604,13 @@ function raceClient() {
     pause();
   }
   resize();
+  // The result starts hidden. Wait for the page layout before following its anchor.
+  if (location.hash === "#report" && elapsed === duration) {
+    window.addEventListener("load", () => {
+      if (!q("#report").hidden)
+        q("#report").scrollIntoView({ behavior: "instant", block: "center" });
+    }, { once: true });
+  }
   new ResizeObserver(resize).observe(canvas);
   q("#save").onclick = () => {
     const image = document.createElement("canvas");
