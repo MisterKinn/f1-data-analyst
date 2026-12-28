@@ -11,13 +11,14 @@ export const featuredRaces = [
     ["monte-carlo","2025","2026","모나코","Monaco","F1 2025 vs 2026","좁은 시가지에선 어느 차가 유리할까?","Which car suits tight city streets?"],
     ["le-mans","wec-lmh","wec-lmdh","르망","Le Mans","LMH vs LMDh","두 하이퍼카의 차이는 어디서 날까?","Where do the Hypercars gain time?"],
   ];
+export const duelAssetPath = (track, lang) => `/assets/duel/${lang}-${track}.txt`;
 export function duel(lang, page) {
   const races=featuredRaces;
   const t = (k, e) => lang === "en" ? e : k;
   const link = ([track,car,vs]) => `/simulation?track=${track}&car=${car}&vs=${vs}#compare`;
   const choices = races.map((r,i) => {
     const poles = r.slice(1,3).map(year => lapsimF1Poles[r[0]]?.[year]?.lap || 0);
-    return `<a href="${link(r)}" data-pair="${t(r[3],r[4])} · ${r[5]}" data-poles="${poles}" aria-current="${!i}"><b>${t(r[3],r[4])}</b><span>${t(r[6],r[7])}</span></a>`;
+    return `<a href="${link(r)}" data-pair="${t(r[3],r[4])} · ${r[5]}" data-poles="${poles}" data-preview="${duelAssetPath(r[0],lang)}" aria-current="${!i}"><b>${t(r[3],r[4])}</b><span>${t(r[6],r[7])}</span></a>`;
   }).join("");
   const guides = [
     ["LapSim","/simulation","어떤 차가 더 빠를까?","Which car is quicker?","랩타임과 구간별 속도","Lap times and speed traces"],
@@ -523,7 +524,12 @@ export function gridClient(lapReview, sectorTrace) {
       takeaway.textContent = choice.dataset.pair + " · " + initialQuestion;
       stage.dataset.rival = new URL(choice.href).searchParams.get("vs");
       try {
-        await window.kbHomeRace(choice.href);
+        const version = stage.querySelector('script[src*="/assets/lapsim-client.js"]')?.src;
+        try {
+          await window.kbHomeRace(choice.dataset.preview + (version ? new URL(version).search : ""));
+        } catch {
+          await window.kbHomeRace(choice.href);
+        }
         picked = true;
         for (const item of choices) item.setAttribute("aria-current", String(item === choice));
         $(".race-screen h2").textContent = choice.dataset.pair;

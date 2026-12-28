@@ -4,8 +4,13 @@ import {
   strategyPage,
   simulationPage,
   circuitFit,
+  expandCircuit,
+  lapsimScriptVersion,
 } from "../worker/simulation.js";
+import { firstViewState, viewBuildKey, canonJson } from "../worker/lapsim/view-keys.js";
 import { duel, gridClient } from "../worker/grid.js";
+import { staticAssetPaths, websiteRoute } from "../worker/website.js";
+import { simulatorUiCss } from "../worker/simulator-ui.js";
 import { setupPage } from "../worker/setup-page.js";
 import { standingsRoute, sessionStandings } from "../worker/standings.js";
 
@@ -85,6 +90,40 @@ test("home pairs only matching qualifying laps with each car and labels the data
   assert.match(home,/오늘의 모터스포츠 질문/);
   assert.match(home,/2025 \(23\).*2026 \(22\).*자료 반영일 2026-12-05/);
   assert.match(duel("en",""),/Today's motorsport question[\s\S]*Dataset snapshot/);
+});
+test("simulator details can shrink inside narrow grid panels", () => {
+  assert.match(simulatorUiCss, /\.ls-panel>\.kb-sec-fold\{min-width:0/);
+});
+test("each home matchup has a public simulator fragment and a direct comparison link", async () => {
+  const assets = staticAssetPaths().filter(path => path.startsWith("/assets/duel/"));
+  assert.equal(assets.length, 8);
+  for (const lang of ["ko", "en"]) {
+    const links = [...duel(lang, "").matchAll(/href="([^"]+)" data-pair=[^>]+ data-preview="([^"]+)"/g)];
+    assert.equal(links.length, 4);
+    for (const [, href, path] of links) {
+      const {searchParams, hash} = new URL(href, "https://test.invalid");
+      const track = searchParams.get("track");
+      assert.ok(searchParams.get("vs") && hash === "#compare");
+      assert.equal(path, `/assets/duel/${lang}-${track}.txt`);
+      assert.ok(assets.includes(path));
+      const response = websiteRoute(new Request("https://test.invalid" + path));
+      assert.match(response.headers.get("content-type"), /^text\/plain/);
+      const html = await response.text();
+      assert.ok(html.startsWith("<div data-ls-page"));
+      assert.ok(html.includes(`value="${track}" selected`));
+      assert.ok(html.includes("/assets/lapsim-client.js?v="));
+      const json = id => JSON.parse(html.split('id="' + id + '">')[1].split("</script>")[0]);
+      const data = expandCircuit(json("lapsim-data"));
+      const { key, v } = json("duel-view");
+      const state = { ...firstViewState(data, searchParams.get("car")),
+        view: "compare", compareIds: [searchParams.get("vs")] };
+      assert.ok(key === viewBuildKey(lapsimScriptVersion(), JSON.stringify(data)) + ":" + canonJson(state), path);
+      assert.equal(v.cmpRows.length, 2);
+      assert.ok(v.mapArgs && v.tel && v.cmpRows.every(r => r.lap > 0));
+      if (track === "le-mans") assert.deepEqual(v.cmpRows.map(r => +r.lap.toFixed(3)), [203.406, 202.505]);
+    }
+  }
+  assert.equal(websiteRoute(new Request("https://test.invalid/assets/duel/ko-unknown.txt")), null);
 });
 test("the duel shortcuts use actual circuits and the client serializes", () => {
   const page = simulationPage({ track: "monza", car: "2027" }, "en");

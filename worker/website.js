@@ -20,12 +20,12 @@ import {analysisDemo,demoCss,demoClient,demoCases} from './homepage-examples.js'
 import {platformIdentity,displayName,localizedAccountName} from './accounts.js';
 import {trackMaps} from './track-map-data.js';
 import {chooseLanguage,translateHtml,translations,translateText} from './localization.js';
-import {gridClient,gridCss,duel} from './grid.js';
+import {gridClient,gridCss,duel,featuredRaces,duelAssetPath} from './grid.js';
 import {garagePage} from './garage.js';
 import {raceShare} from './race-card.js';
 import {enhancePage} from './reading-guide.js';
 import {grandPrix,grandPrixPage} from './grand-prix.js';
-import {strategyPage,lapsimScript,lapsimClientScript,compactCircuit} from './simulation.js';
+import {strategyPage,lapsimScript,lapsimClientScript,compactCircuit,duelPage} from './simulation.js';
 import {simulationPageCached} from './simulation-cache.js';
 import {bopPage} from './bop-page.js';
 import {calendarSection,scheduleLogoCss,raceFeatureCss,sessionStateCss,raceFeaturesClient,weekBounds,weeklyEventVisible,compactSessionName,scheduledSessionStatus,calendarStatusText} from './race-features.js';
@@ -163,8 +163,12 @@ function i18nClient(dict,translateText){
 }
 const scriptBuilders={'lap-review':()=>'export default '+lapReview.toString(),qr:()=>qrBundle,'ui-motion':()=>'('+uiMotionClient.toString()+')();('+uiSystemClient.toString()+')();('+heroMotionClient.toString()+')();('+nextSessionClient.toString()+')();('+uiPolishClient.toString()+')();('+simulatorUiClient.toString()+')('+JSON.stringify(CORNER_NAMES)+');('+gridClient.toString()+')(('+lazyReview.toString()+')("/assets/lap-review.js?v='+scriptVersion('lap-review')+'"),'+sectorTrace.toString()+');','lapsim-client':lapsimClientScript,'lapsim':()=>lapsimScript(),'i18n':()=>'('+i18nClient.toString()+')('+JSON.stringify(translations)+','+translateText.toString()+');','race-features':()=>{let content='(()=>{const publicJsonRequest='+publicJsonRequest.toString()+';('+raceFeaturesClient.toString()+')('+JSON.stringify(translations)+','+translateText.toString()+','+weekBounds.toString()+','+sessionState.toString()+','+weeklyEventVisible.toString()+','+compactSessionName.toString()+','+scheduledSessionStatus.toString()+','+calendarStatusText.toString()+');';content+='})();';return content;},'examples':()=>{let content='('+demoClient.toString()+')('+JSON.stringify(demoCases)+');';return content;},'website':()=>{let content='(()=>{const publicJsonRequest='+publicJsonRequest.toString()+';('+websiteClient.toString()+')('+teamLogoFor.toString()+','+gtTeamLogoFor.toString()+','+koreanStandingName.toString()+','+JSON.stringify(standingsKoreanNames)+');'+'('+raceResultsClient.toString()+')('+teamLogoFor.toString()+','+gtTeamLogoFor.toString()+','+koreanStandingName.toString()+','+JSON.stringify(standingsKoreanNames)+');';content+='('+appearanceClient.toString()+')();})();';return content;}};
 const scriptCache=new Map();
+// Only the fixed home matchups are public. Keep user navigation out of the fragments.
+const duelAssets = new Map(['ko','en'].flatMap(lang => featuredRaces.map(([track,car,rival]) =>
+ [duelAssetPath(track,lang), {track,car,rival,lang}])));
 export function staticAssetPaths(){
  return [...new Set([
+  ...duelAssets.keys(),
   ...Object.keys(scriptBuilders).map(name=>`/assets/${name}.js`),
   '/assets/anime.js','/assets/team-logos.js','/assets/og.png','/assets/og-en.png',
   '/assets/brand-icon.svg','/assets/brand-icon.png','/assets/brand-mark.svg','/assets/brand-mark-en.svg',
@@ -211,7 +215,13 @@ export function websiteRoute(request,identity={}){
  const plainAsset=plainIdentityAsset(path);
  if(path==='/robots.txt')return new Response(request.method==='HEAD'?null:createRobotsTxt(url.origin),{headers:{'content-type':'text/plain; charset=utf-8','cache-control':'public, max-age=300'}});
  if(path==='/sitemap.xml')return new Response(request.method==='HEAD'?null:createSitemapXml(url.origin,FEATURES.fullSite),{headers:{'content-type':'application/xml; charset=utf-8','cache-control':'public, max-age=300'}});
- if(plainAsset){content=plainAsset;type='image/svg+xml';}
+ if(duelAssets.has(path)){
+  const asset=duelAssets.get(path);
+  const {track,car,rival,lang}=asset;
+  content=asset.html ??= compactCircuit(translateHtml(duelPage(track,car,rival,lang),lang));
+  type='text/plain; charset=utf-8';
+ }
+ else if(plainAsset){content=plainAsset;type='image/svg+xml';}
  else if(path.startsWith('/assets/fonts/')&&fontAssets[path.slice(14).replace(/\.woff2$/,'')]){content=Uint8Array.from(atob(fontAssets[path.slice(14).replace(/\.woff2$/,'')]),c=>c.charCodeAt(0));type='font/woff2';}
  else if(path==='/api/race-calendar'){content=JSON.stringify({events:calendarEvents.map(e=>({...e,sessions:sessionSchedule[e.id]||[],seriesIds:[e.series,...(e.seriesAliases||[])]})),circuits:circuitInfo,trackMaps,checkedAt:calendarReviewedAt,supported:championships.filter(c=>c.group!=='reference').map(c=>c.slug)});type='application/json; charset=utf-8';}
  else if(path==='/assets/race-features.js'){content=scriptAsset('race-features');type='text/javascript; charset=utf-8';}

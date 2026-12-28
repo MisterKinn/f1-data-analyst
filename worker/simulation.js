@@ -1731,6 +1731,16 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
       done(v);
     };
     if (hit) return accept(hit,'memory');
+    if (initial && key) {
+      const embedded = document.getElementById('duel-view');
+      if (embedded) {
+        embedded.remove();
+        let saved;
+        try { saved = JSON.parse(embedded.textContent); }
+        catch { /* The ordinary lookup can recover a malformed fragment. */ }
+        if (saved?.key === key && saved.v?.mapArgs) return accept(unpack(saved.v),'duel');
+      }
+    }
     busy(true);
     if (persist) diskView(key).then(v=>{
       if (current() && v?.cmpRows?.length && v.tel && v.mapArgs) accept(unpack(v),'disk');
@@ -2030,6 +2040,23 @@ function lapsimWorker(K, computeView, R) {
       }
       self.postMessage({id: m.id, v},buffers); } catch (err) { self.postMessage({id: m.id, err: String(err && err.message || err)}); } };
 }
+// Package the same first comparison the browser would request with its public fragment.
+export function duelPage(track, car, rival, lang) {
+  let payload;
+  const html = simulationPage({track, car}, lang, null, (page, carId) => {
+    const text = JSON.stringify(page), data = JSON.parse(text);
+    const state = {...firstViewState(data, carId), view:'compare', compareIds:[rival]};
+    const key = viewBuildKey(lapsimScriptVersion(), text) + ':' + canonJson(state);
+    const v = computeView(K, data, state, {renderMap, renderTrace, evolutionDelta, evolutionCurve, lineTrack, brakeZones, lapChannels, blendLine, blendOff, laps:new Map()});
+    payload = JSON.stringify({key, v}, (name, value) =>
+      name === 'renumber' && typeof value === 'function' ? {rn:value.rn,nT:value.nT} : value
+    ).replace(/</g, '\\u003c');
+    return v;
+  });
+  return html.replace(/<\/div>$/, () =>
+    '<script type="application/json" id="duel-view">' + payload + '</script></div>');
+}
+
 // Lossless integer deltas for the HTTP payload only. The worker and the
 // published-view key both use the original point arrays.
 export function compactCircuit(html) {

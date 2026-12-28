@@ -33,6 +33,7 @@ body:has(.lap-sheet[open]){overflow:hidden}
 .kb-sim-summary{margin:4px 0 0;font-size:16px;line-height:1.55;color:var(--text);max-width:520px}.kb-sim-summary b{font-variant-numeric:tabular-nums}
 .kb-presets{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}.kb-presets button{font:inherit;font-size:14px;font-weight:600;min-height:38px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--text);cursor:pointer}.kb-presets button[aria-pressed="true"]{border-color:var(--mint);box-shadow:inset 0 0 0 1px var(--mint)}
 .kb-sec-fold>summary{display:flex;align-items:baseline;justify-content:space-between;gap:12px;cursor:pointer;list-style:none}.kb-sec-fold>summary::-webkit-details-marker{display:none}
+main[data-grid-view] .ls-panel>.kb-sec-fold{min-width:0}
 .kb-sec-fold>summary h2{margin:0}.kb-sec-fold>summary::after{content:"＋";color:var(--muted);font-size:20px;line-height:1}.kb-sec-fold[open]>summary::after{content:"－"}
 .kb-sec-fold>summary .kb-sec-hint{flex:1 1 auto;color:var(--muted);font-size:14px;text-align:right;margin-right:4px}
 .kb-sec-fold[open]>summary{margin-bottom:12px}.kb-sec-fold .kb-fold{border-top:0;margin-top:0}.kb-sec-fold .kb-fold>summary{display:none}
@@ -73,15 +74,37 @@ export function simulatorUiClient(CORNER_NAMES) {
  const nearest = (pts, x, y) => { let best = 0, bd = Infinity; for (let i = 0; i < pts.length; i++) { const d = (pts[i][0] - x) ** 2 + (pts[i][1] - y) ** 2; if (d < bd) { bd = d; best = i; } } return best; };
  const clearance = (pts, x, y) => { let bd = Infinity; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], vx = b[0] - a[0], vy = b[1] - a[1], L = vx * vx + vy * vy, k = L ? Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / L)) : 0, dx = a[0] + vx * k - x, dy = a[1] + vy * k - y, d = dx * dx + dy * dy; if (d < bd) bd = d; } return Math.sqrt(bd); };
 
- // exact distance from the track polyline to an axis-aligned box (0 when the track crosses it)
- const rectClear = (pts, b) => {
+ // A block includes its last segment's endpoint, including the closing segment.
+ const segments = new WeakMap();
+ function trackBlocks(pts) {
+  if (segments.has(pts)) return segments.get(pts);
+  const blocks = [];
+  for (let start = 0; start < pts.length; start += 24) {
+   const end = Math.min(start + 24, pts.length);
+   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+   for (let i = start; i <= end; i++) {
+    const [x, y] = pts[i % pts.length];
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+    y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+   }
+   blocks.push({start, end, x0, x1, y0, y1});
+  }
+  segments.set(pts, blocks);
+  return blocks;
+ }
+ // Distances beyond the largest label clearance threshold are equivalent.
+ const rectClear = (pts, b, limit) => {
   const inside = (x, y) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
   const ptRect = (x, y) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1));
   const segSeg = (p, q, r, s2) => { const d = (q[0] - p[0]) * (s2[1] - r[1]) - (q[1] - p[1]) * (s2[0] - r[0]); if (!d) return false; const u = ((r[0] - p[0]) * (s2[1] - r[1]) - (r[1] - p[1]) * (s2[0] - r[0])) / d, v = ((r[0] - p[0]) * (q[1] - p[1]) - (r[1] - p[1]) * (q[0] - p[0])) / d; return u >= 0 && u <= 1 && v >= 0 && v <= 1; };
   const ptSeg = (x, y, a, c) => { const vx = c[0] - a[0], vy = c[1] - a[1], L = vx * vx + vy * vy, k = L ? Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / L)) : 0; return Math.hypot(a[0] + vx * k - x, a[1] + vy * k - y); };
   const corners = [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]];
-  let best = Infinity;
-  for (let i = 0; i < pts.length; i++) {
+  let best = limit;
+  for (const block of trackBlocks(pts)) {
+   const pad = best + 1e-6;
+   if (block.x1 < b.x0 - pad || block.x0 > b.x1 + pad ||
+       block.y1 < b.y0 - pad || block.y0 > b.y1 + pad) continue;
+   for (let i = block.start; i < block.end; i++) {
    const a = pts[i], c = pts[(i + 1) % pts.length];
    // speed (2026-11-18): a segment whose bounding box is farther from the box than the best so far can neither touch the box nor
    // lower the minimum, so it is skipped (same result; the margin covers rounding)
@@ -90,6 +113,7 @@ export function simulatorUiClient(CORNER_NAMES) {
    if (inside(a[0], a[1])) return 0;
    for (let k = 0; k < 4; k++) if (segSeg(a, c, corners[k], corners[(k + 1) % 4])) return 0;
    best = Math.min(best, ptRect(a[0], a[1]), ...corners.map(([x, y]) => ptSeg(x, y, a, c)));
+   }
   }
   return best;
  };
@@ -141,7 +165,7 @@ export function simulatorUiClient(CORNER_NAMES) {
    // a turned label is checked as a row of small boxes along its length (its upright bounding box would cover the far side too)
    const ca = Math.cos(ang * Math.PI / 180), sa = Math.sin(ang * Math.PI / 180), row = (x, y) => [-3, -2, -1, 0, 1, 2, 3].map(k => boxes(x + ca * len * k / 6.5, y + sa * len * k / 6.5, len / 6.5 + hh * 0.3, hh));
    // a label longer than its straight may also slide a little along it (Singapore 'Anderson Bridge' clear of D2)
-   const cands = [1, 1.5, 2.1, 2.8].flatMap((f, fi) => [0, 0.3, -0.3, 0.6, -0.6].flatMap((sl, si) => [1, -1].map(side => { const x = P[i][0] - ty * side * d * f + tx * len * sl, y = P[i][1] + tx * side * d * f + ty * len * sl, b = row(x, y); return { x, y, b, fi, si, hit: b.filter(hits).length, out: !inside(x, y), trk: b.filter(q => rectClear(geo.pts, q) < geo.sw * 1.2 || geo.edges.some(E => rectClear(E, q) < geo.sw * 0.2)).length }; })));
+   const cands = [1, 1.5, 2.1, 2.8].flatMap((f, fi) => [0, 0.3, -0.3, 0.6, -0.6].flatMap((sl, si) => [1, -1].map(side => { const x = P[i][0] - ty * side * d * f + tx * len * sl, y = P[i][1] + tx * side * d * f + ty * len * sl, b = row(x, y); return { x, y, b, fi, si, hit: b.filter(hits).length, out: !inside(x, y), trk: b.filter(q => rectClear(geo.pts, q, geo.sw * 1.2) < geo.sw * 1.2 || geo.edges.some(E => rectClear(E, q, geo.sw * 0.2) < geo.sw * 0.2)).length }; })));
    // off the track first (Singapore 'Anderson Bridge' on the next road), then free, then closest to the straight, then outside
    const best = cands.sort((a, b) => a.trk - b.trk || a.hit - b.hit || a.si - b.si || a.fi - b.fi || b.out - a.out)[0];
    placed.push(...best.b); label.setAttribute('x', best.x.toFixed(1)); label.setAttribute('y', best.y.toFixed(1));
@@ -150,7 +174,7 @@ export function simulatorUiClient(CORNER_NAMES) {
   }
   // corner labels (owner 2026-11-17): no leader lines, every label beside its own corner, and one size for all numbers and one for all
   // names on a map: when a corner has too little room the whole map's labels get smaller (88 %, 76 %, 66 %), not that label alone
-  const gap = geo.sw * 1.8, nPts = geo.pts.length, edgeClear = b => geo.edges.length ? Math.min(...geo.edges.map(E => rectClear(E, b))) : Infinity;
+  const gap = geo.sw * 1.8, nPts = geo.pts.length, edgeClear = b => geo.edges.length ? Math.min(...geo.edges.map(E => rectClear(E, b, geo.sw * 0.5))) : Infinity;
   const byNear = (a, b) => (b.out - a.out) || a.dist - b.dist || Math.abs(a.rot) - Math.abs(b.rot); // outside the circuit first, then nearest
   const corners = labels.filter(l => !l.classList.contains('ls-straight')).map(label => {
    if (!label.dataset.kbX) { label.dataset.kbX = label.getAttribute('x'); label.dataset.kbY = label.getAttribute('y'); }
@@ -178,7 +202,7 @@ export function simulatorUiClient(CORNER_NAMES) {
      if (b.x0 < vx - edge || b.y0 < vy - edge || b.x1 > vx + vw + edge || b.y1 > vy + vh + edge || (strict && hits(b))) continue;
      // own: the track nearest the label is this corner's own stretch, not another part of the lap (owner 2026-11-15: Suzuka T15 read as T8)
      const j = nearest(geo.pts, x, y), gi = Math.min(Math.abs(j - i), nPts - Math.abs(j - i));
-     out.push({ x, y, b, dist, rot, own: gi <= Math.max(4, nPts * 0.03), out: !inside(x, y), hit: hits(b), hard: hardHits(b), c: rectClear(geo.pts, boxes(x, y, d.w, d.h)), e: edgeClear(boxes(x, y, d.w, d.h)) });
+     out.push({ x, y, b, dist, rot, own: gi <= Math.max(4, nPts * 0.03), out: !inside(x, y), hit: hits(b), hard: hardHits(b), c: rectClear(geo.pts, boxes(x, y, d.w, d.h), gap), e: edgeClear(boxes(x, y, d.w, d.h)) });
     } return out; };
    // places the label at size sc; returns 0 beside its corner, 1 a little farther out, 4 only a last-resort spot
    return sc => {
