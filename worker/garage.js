@@ -174,6 +174,7 @@ export function garagePage(query, lang) {
     names,
     totals: totals.map(pts),
     title: rounds[0].name,
+    lapsMs: rounds[0].lapsMs,
     input,
     track: rounds[0].id,
     laps: rounds[0].lapsMs.map(fmt),

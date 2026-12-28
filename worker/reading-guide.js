@@ -1,4 +1,5 @@
 import { usageClient } from "./usage.js";
+import { runTools } from "./run-tools.js";
 const terms = {
   lap: [
     "랩타임",
@@ -57,8 +58,8 @@ const terms = {
 };
 const topics = {
   home: ["lap", "gap", "sim"],
-  simulation: ["lap", "gap", "pole", "sim"],
-  "grand-prix": ["ghost", "gap", "sim"],
+  simulation: ["lap", "gap", "pole", "down", "bop", "sim"],
+  "grand-prix": ["ghost", "gap", "down", "stint", "undercut", "sim"],
   garage: ["down", "bop"],
   strategy: ["stint", "undercut"],
   setup: ["down", "lap"],
@@ -67,22 +68,23 @@ const topics = {
 };
 export function enhancePage(html, path, lang) {
   const page = path.slice(1) || "home";
+  html = runTools(html, page, lang);
   if (!Object.hasOwn(topics, page)) return html;
   const en = lang === "en";
-  const guide = `<details data-no-translate class="kb-reading"><summary>${en ? "Reading the numbers" : "처음이라면 · 기록 읽는 법"}</summary><dl>${topics[
+  const guide = `<details data-no-translate class="kb-reading"><summary>${en ? "Reading the numbers" : "처음이라면 · 기록 읽는 법"}</summary><div>${topics[
     page
   ]
     .map((id) => {
       const [ko, name, body, english] = terms[id];
       return (
-        "<dt>" +
+        '<details class="kb-term"><summary>' +
         (en ? name : ko) +
-        "</dt><dd>" +
+        "</summary><p>" +
         (en ? english : body) +
-        "</dd>"
+        "</p></details>"
       );
     })
-    .join("")}</dl></details>`;
+    .join("")}</div></details>`;
   const css =
     "<style>.kb-reading{margin:16px 0;color:var(--muted);font-size:15px;line-height:1.65;word-break:keep-all;overflow-wrap:anywhere}.kb-reading summary{cursor:pointer;color:var(--mint);min-height:44px;line-height:44px;width:fit-content}.kb-reading dt{color:var(--text);font-weight:700}.kb-reading dd{margin:0 0 12px;max-width:68ch}#gp button:disabled{opacity:.45;cursor:default}#gp #picks{margin:16px 0}#gp #prediction{color:var(--mint)}@media(max-width:480px){.ls-map-wrap,.ls-line-bar,.ls-driver,.ls-driver select,.home-series .section-head,.home-series .controls,.home-series label,.home-series select{min-width:0!important;max-width:100%!important;box-sizing:border-box}.ls-line-bar,.home-series .section-head{flex-wrap:wrap}.ls-driver select,.home-series select{width:100%;min-height:44px}.ls-zoombox,.kb-replay{max-width:100%}}</style>";
   const anchor =

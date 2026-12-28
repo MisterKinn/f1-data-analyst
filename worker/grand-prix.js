@@ -15,7 +15,7 @@ import {
   seriesPanel,
   roundIds,
 } from "./gp-series.js";
-const roster = [
+export const roster = [
   ["base2019", "F1 2019 · TUM", "#fece65"],
   ["2025", "F1 2025", "#4ee1bd"],
   ["2026", "F1 2026", "#ff9169"],
@@ -26,7 +26,34 @@ const roster = [
 const eras = ["base2019", "2025", "2026"];
 const mixed = ["2025", "2026", "wec-lmh", "wec-lmdh"];
 const conditions = { cool: [12, 18], mild: [25, 35], hot: [34, 50] };
-const circuits = trackOrder(tracks).filter(
+// Manual inputs use LapSim's order, units and control limits.
+export function gpWeather(raw) {
+  if (Object.hasOwn(conditions, raw)) return raw;
+  const values = raw?.split(",") ?? [];
+  const limits = [
+    [-5, 45],
+    [5, 65],
+    [0, 100],
+    [760, 1040],
+    [0, 15],
+    [0, 359],
+  ];
+  return values.length === 6 &&
+    limits.every(
+      ([lo, hi], i) =>
+        /^-?\d{1,4}(?:\.\d{1,6})?$/.test(values[i]) &&
+        +values[i] >= lo &&
+        +values[i] <= hi,
+    )
+    ? values.map(Number).join(",")
+    : "mild";
+}
+function weatherValues(key) {
+  return Object.hasOwn(conditions, key)
+    ? [...conditions[key], 50, 1013, 0, 0]
+    : key.split(",").map(Number);
+}
+export const circuits = trackOrder(tracks).filter(
   (key) => tracks[key].map?.x.length === tracks[key].kappa.length,
 );
 export function grandPrix(params) {
@@ -53,10 +80,8 @@ export function grandPrix(params) {
   const track = circuits.includes(params.get("track"))
     ? params.get("track")
     : "spa-francorchamps";
-  const weather = Object.hasOwn(conditions, params.get("weather"))
-    ? params.get("weather")
-    : "mild";
-  const [airTempC, trackTempC] = conditions[weather];
+  const weather = gpWeather(params.get("weather"));
+  const [airTempC, trackTempC] = weatherValues(weather);
   const count = [1, 3, 5, 10].includes(+params.get("laps"))
     ? +params.get("laps")
     : 3;
@@ -70,7 +95,7 @@ export function grandPrix(params) {
   if (design) lineup.push(["custom", "KR-01", "#ffdc40"]);
   if (lineup.length < 2 || lineup.length > 6 || lineup.length !== ids.length)
     return null;
-  const simulate = simulator(track, airTempC, trackTempC);
+  const simulate = simulator(track, weather);
   const rows = lineup
     .map(([id, label, color]) => {
       const result = simulate(id, design);
@@ -96,17 +121,25 @@ export function grandPrix(params) {
   };
 }
 
-function simulator(track, airTempC, trackTempC) {
+function simulator(track, weather) {
+  const [
+    airTempC,
+    trackTempC,
+    humidityPct,
+    pressureHpa,
+    windSpeed,
+    windFromDeg,
+  ] = weatherValues(weather);
   const k = lapsimKernel(),
     road = k.trackFromData(tracks[track]),
     cars = carsFor(track);
   const env = k.conditionsFromWeather({
     airTempC,
     trackTempC,
-    pressureHpa: 1013,
-    humidityPct: 50,
-    windSpeed: 0,
-    windFromDeg: 0,
+    pressureHpa,
+    humidityPct,
+    windSpeed,
+    windFromDeg,
   });
   return (id, design) =>
     k.simulateLap(
@@ -233,7 +266,7 @@ export function grandPrixPage(params, lang, race = grandPrix(params)) {
     <div id="passes" class="gp-actions"></div></details>
     <h2>${t("승부를 가른 구간", "Where the gap opened")}</h2>
     <p>${count > 1 && gap ? t(`${count}랩 합계 ${seconds(second.total - first.total)} 차이 · `, `${seconds(second.total - first.total)} over ${count} laps · `) : ""}${gap ? t(`${first.label} 우승 · ${second.label}보다 한 랩에 ${seconds(gap)} 빨랐습니다.`, `${first.label} beat ${second.label} by ${seconds(gap)} per lap.`) : t("두 차가 같은 기록으로 마쳤습니다.", "The top two tied.")} ${explanation}</p>
-    ${race.design ? designReport(race, params, simulator(track, airTempC, trackTempC), t) : ""}
+    ${race.design ? designReport(race, params, simulator(track, weather), t) : ""}
     ${replay ? t("<small>속도 자료로 추정한 구간별 차이입니다. 드라이버와 주행 조건은 시즌마다 다릅니다.</small>", "<small>Segment gaps are estimated from speed. Drivers and conditions vary by season.</small>") : ""}
     ${splits.map((ms, i) => `<div class="gp-split"><span>${i ? t("코너", "Corners") : t("직선", "Straights")}</span><i style="--gain:${(100 * Math.abs(ms)) / Math.max(1, ...splits.map(Math.abs))}%;--car:${ms < 0 ? second.color : first.color}"></i><strong>${ms ? (ms < 0 ? second : first).label + " · " + seconds(ms) : t("동률", "Tie")}</strong></div>`).join("")}
     <small>${t("각 구간에서 앞선 차와 한 랩 동안 벌린 시간입니다. 곡률이 0.001/m 미만인 구간을 직선으로 봅니다.", "Each row shows the faster car and its gain per lap. Straights have absolute curvature below 0.001/m.")}</small>
@@ -299,7 +332,10 @@ export function grandPrixPage(params, lang, race = grandPrix(params)) {
    .map(([key, [air, road]]) =>
      option(key, air + "°C / " + road + "°C", weather),
    )
-   .join("")}</select></label>
+   .join(
+     "",
+   )}${Object.hasOwn(conditions, weather) ? "" : option(weather, `LapSim · ${airTempC}°C / ${trackTempC}°C`, weather)}</select></label>
+ ${Object.hasOwn(conditions, weather) ? "" : `<small>${t("수동 조건", "Manual conditions")} · ${weather.split(",")[2]}% · ${weather.split(",")[3]} hPa · ${weather.split(",")[4]} m/s · ${weather.split(",")[5]}°</small>`}
  <label>${t("주행 랩 수", "Race distance")}<select name="laps">${[1, 3, 5, 10].map((n) => option(n, n + t("랩", n === 1 ? " lap" : " laps"), count)).join("")}</select></label>
  `
  }
@@ -348,10 +384,10 @@ export function grandPrixPage(params, lang, race = grandPrix(params)) {
    replay
      ? `<p>${t("출처 · TracingInsights 2023·2024 예선. 비가 기록된 세션은 제외했습니다. 완주 시간은 실측이며 지도 위치와 구간별 격차는 속도로 추정합니다. 경기마다 날씨와 드라이버가 달라 차의 성능만 비교할 수는 없습니다.", "Source · TracingInsights 2023 and 2024 qualifying, excluding rain-flagged sessions. Finish times are recorded. Positions and segment gaps are estimated from speed. Conditions and drivers vary, so gaps do not isolate car performance.")}</p>`
      : `
- <p>${t("고스트 레이스 · 건조 노면, 무풍. LapSim의 동일 조건 단일 랩을 반복해 완주 시간을 계산합니다. 정지 출발, 차량 간 간섭, 연료·타이어 변화와 피트스톱은 반영하지 않습니다. 실제 경기 기록이나 공식 순위가 아닙니다.", "Ghost race · dry and still. Finish time repeats one LapSim flying lap under fixed conditions. Standing starts, traffic, fuel changes, tyre wear and pit stops are excluded. These are model results, not official times.")}</p>
+ <p>${t("고스트 레이스 · 건조 노면. LapSim의 동일 조건 단일 랩을 반복해 완주 시간을 계산합니다. 정지 출발, 차량 간 간섭, 연료·타이어 변화와 피트스톱은 반영하지 않습니다. 실제 경기 기록이나 공식 순위가 아닙니다.", "Ghost race · dry track. Finish time repeats one LapSim flying lap under fixed conditions. Standing starts, traffic, fuel changes, tyre wear and pit stops are excluded. These are model results, not official times.")}</p>
  ${trackWarn(track, tracks[track]) ? `<p>⚠️ ${t("이 서킷은 예측 오차가 클 수 있습니다.", "Predictions may be less reliable at this circuit.")}</p>` : ""}
- ${[first, second].some((r) => r.id === "custom") ? "" : `<a id="top-two" href="/simulation?track=${track}&amp;car=${rows[0].id}&amp;vs=${rows[1].id}#compare">${t("1위와 2위 차를 LapSim에서 자세히 비교하기", "Compare the top two in LapSim")} ↗</a>`}
- <small>${t("LapSim에서는 세션별 날씨와 기록 보정이 적용돼 결과가 달라질 수 있습니다.", "LapSim can differ due to session weather and recorded-lap corrections.")}</small>
+ ${[first, second].some((r) => r.id === "custom") ? "" : `<a id="top-two" href="/simulation?track=${track}&amp;car=${rows[0].id}&amp;vs=${rows[1].id}&amp;weather=${weatherValues(weather).join(",")}#compare">${t("1위와 2위 차를 LapSim에서 자세히 비교하기", "Compare the top two in LapSim")} ↗</a>`}
+ <small>${t("LapSim에 같은 날씨를 적용합니다. 기록 보정 방식에 따라 결과가 달라질 수 있습니다.", "LapSim uses the same weather. Lap corrections can affect the result.")}</small>
  `
  }
  <script type="application/json" id="gp-data">${data}</script><script>(${raceClient.toString()})(${gapTrace.toString()},${replay ? "null" : buildTools.toString()});${pace.code}</script></section>`;

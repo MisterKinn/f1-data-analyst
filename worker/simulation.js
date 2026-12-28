@@ -1505,7 +1505,8 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
       q('evoFacts').innerHTML = v.evoFacts; q('evoChart').innerHTML = v.evoSvg; q('qsplit').innerHTML = v.qsHtml; q('tyre').innerHTML = v.tyreHtml;
       lanesUi(); cmpTable(v.cmpRows);
       const weather = state.mode === 'manual' ? weatherKeys.map(key => state.manual[key]).join(',') : '';
-      window.kbResult={rows:v.cmpRows, speeds:v.splits, corners:v.chartCorners, length:v.tel.len, car:state.carId, rivals:state.compareIds||[], lang:data.lang, weather};
+      window.kbResult={rows:v.cmpRows, speeds:v.splits, corners:v.chartCorners, length:v.tel.len, car:state.carId, rivals:state.compareIds||[], lang:data.lang, weather,
+        partial:state.mode==='forecast'||!!state.driver||Object.values(state.active).some(Boolean)};
       const selected=data.cars[state.carId], ref=data.conds[selected.series ? state.carId : String(selected.year)];
       if (document.querySelector('.grid-duel') && state.mode==='real') {
         window.kbResult.wecLaps = [state.carId,...window.kbResult.rivals].map(id =>

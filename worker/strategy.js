@@ -143,7 +143,11 @@ export function stintEditor(q, lang, tr, pole, best, fmt, compound) {
             " s</p>"
           : "") +
         (ok
-          ? "<strong>" +
+          ? '<strong data-plan-ms="' +
+            Math.round(total * 1000) +
+            '" data-plan-gap="' +
+            delta.toFixed(3) +
+            '">' +
             t("내 전략", "Your plan") +
             " · " +
             fmt(total) +
