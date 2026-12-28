@@ -1,3 +1,5 @@
+import { pacePanel } from "./gp-pace.js";
+import { buildTools, designReport } from "./gp-build.js";
 import { gapTrace } from "./gp-trace.js";
 import { lapsimKernel } from "./lapsim/kernel.js";
 import { lapsimAllTracks as tracks } from "./lapsim/tracks.js";
@@ -68,27 +70,10 @@ export function grandPrix(params) {
   if (design) lineup.push(["custom", "KR-01", "#ffdc40"]);
   if (lineup.length < 2 || lineup.length > 6 || lineup.length !== ids.length)
     return null;
-  const k = lapsimKernel(),
-    data = tracks[track],
-    road = k.trackFromData(data),
-    cars = carsFor(track);
-  const env = k.conditionsFromWeather({
-    airTempC,
-    trackTempC,
-    pressureHpa: 1013,
-    humidityPct: 50,
-    windSpeed: 0,
-    windFromDeg: 0,
-  });
+  const simulate = simulator(track, airTempC, trackTempC);
   const rows = lineup
     .map(([id, label, color]) => {
-      const result = k.simulateLap(
-        road,
-        id === "custom"
-          ? prototypeCar(cars.base2019.car, design)
-          : cars[id].car,
-        env,
-      );
+      const result = simulate(id, design);
       const lap = Math.round(result.lapTime * 1000);
       if (!Number.isFinite(lap) || lap <= 0)
         throw new Error("Invalid lap for " + id);
@@ -97,7 +82,7 @@ export function grandPrix(params) {
       return { id, label, color, lap, total: lap * count, times };
     })
     .sort((a, b) => a.total - b.total);
-  const { x, y } = data.map;
+  const { x, y } = tracks[track].map;
   return {
     ...(design ? { design } : {}),
     track,
@@ -109,6 +94,26 @@ export function grandPrix(params) {
     x,
     y,
   };
+}
+
+function simulator(track, airTempC, trackTempC) {
+  const k = lapsimKernel(),
+    road = k.trackFromData(tracks[track]),
+    cars = carsFor(track);
+  const env = k.conditionsFromWeather({
+    airTempC,
+    trackTempC,
+    pressureHpa: 1013,
+    humidityPct: 50,
+    windSpeed: 0,
+    windFromDeg: 0,
+  });
+  return (id, design) =>
+    k.simulateLap(
+      road,
+      id === "custom" ? prototypeCar(cars.base2019.car, design) : cars[id].car,
+      env,
+    );
 }
 
 export function splitGap({ track, rows }) {
@@ -211,6 +216,7 @@ export function grandPrixPage(params, lang, race = grandPrix(params)) {
               "코너에서 더 큰 차이가 났습니다.",
               "Most of the gap came in corners.",
             );
+  const pace = pacePanel(race, t);
   const analysis = `<div id="report" hidden>
     <div class="gp-podium">${rows
       .filter((r) => rank(rows, r) <= 3)
@@ -226,7 +232,8 @@ export function grandPrixPage(params, lang, race = grandPrix(params)) {
     <small>${t("같은 지점을 지난 시간 차이입니다. 0.02초 이상 앞선 차가 바뀐 시점을 눌러 0.5배속으로 보세요.", "Gap at equal distance. Select a change of lead confirmed by 0.02 s to replay at half speed.")}</small>
     <div id="passes" class="gp-actions"></div></details>
     <h2>${t("승부를 가른 구간", "Where the gap opened")}</h2>
-    <p>${gap ? t(`${first.label} 우승 · ${second.label}보다 한 랩에 ${seconds(gap)} 빨랐습니다.`, `${first.label} beat ${second.label} by ${seconds(gap)} per lap.`) : t("두 차가 같은 기록으로 마쳤습니다.", "The top two tied.")} ${explanation}</p>
+    <p>${count > 1 && gap ? t(`${count}랩 합계 ${seconds(second.total - first.total)} 차이 · `, `${seconds(second.total - first.total)} over ${count} laps · `) : ""}${gap ? t(`${first.label} 우승 · ${second.label}보다 한 랩에 ${seconds(gap)} 빨랐습니다.`, `${first.label} beat ${second.label} by ${seconds(gap)} per lap.`) : t("두 차가 같은 기록으로 마쳤습니다.", "The top two tied.")} ${explanation}</p>
+    ${race.design ? designReport(race, params, simulator(track, airTempC, trackTempC), t) : ""}
     ${replay ? t("<small>속도 자료로 추정한 구간별 차이입니다. 드라이버와 주행 조건은 시즌마다 다릅니다.</small>", "<small>Segment gaps are estimated from speed. Drivers and conditions vary by season.</small>") : ""}
     ${splits.map((ms, i) => `<div class="gp-split"><span>${i ? t("코너", "Corners") : t("직선", "Straights")}</span><i style="--gain:${(100 * Math.abs(ms)) / Math.max(1, ...splits.map(Math.abs))}%;--car:${ms < 0 ? second.color : first.color}"></i><strong>${ms ? (ms < 0 ? second : first).label + " · " + seconds(ms) : t("동률", "Tie")}</strong></div>`).join("")}
     <small>${t("각 구간에서 앞선 차와 한 랩 동안 벌린 시간입니다. 곡률이 0.001/m 미만인 구간을 직선으로 봅니다.", "Each row shows the faster car and its gain per lap. Straights have absolute curvature below 0.001/m.")}</small>
@@ -242,6 +249,7 @@ export function grandPrixPage(params, lang, race = grandPrix(params)) {
             .join("")}`
         : ""
     }
+    ${pace.markup}
   </div>`;
   const option = (key, text, active) =>
     `<option value="${key}" ${key === active ? "selected" : ""}>${text}</option>`;
@@ -251,6 +259,10 @@ export function grandPrixPage(params, lang, race = grandPrix(params)) {
     ...race,
     name,
     en,
+    rows: rows.map((r) => ({
+      ...r,
+      times: r.times.map((v, i) => (i ? v - r.times[i - 1] : v)),
+    })),
     invite: String(challengeQuery(race)),
     query:
       String(raceQuery(race, track, previous?.track)) +
@@ -272,6 +284,7 @@ export function grandPrixPage(params, lang, race = grandPrix(params)) {
  <fieldset><legend>${t("출전 차 · 2~6대", "Grid · 2–6 cars")}</legend>
  ${roster.map(([id, title, color]) => `<label><input type="checkbox" name="entry" value="${id}" style="accent-color:${color}" ${rows.some((r) => r.id === id) ? "checked" : ""}>${title}</label>`).join("")}</fieldset>
  ${workshop(race.design, t)}
+ ${race.design ? `<input type="hidden" name="before" value="${race.design.join("")}">` : ""}
  <small>${t("2019는 뮌헨공대 기준 모델, 2027*은 예측 사양입니다.", "2019 uses the TUM reference car. 2027* is a projection.")}</small>
  `
  }
@@ -341,7 +354,7 @@ export function grandPrixPage(params, lang, race = grandPrix(params)) {
  <small>${t("LapSim에서는 세션별 날씨와 기록 보정이 적용돼 결과가 달라질 수 있습니다.", "LapSim can differ due to session weather and recorded-lap corrections.")}</small>
  `
  }
- <script type="application/json" id="gp-data">${data}</script><script>(${raceClient.toString()})(${gapTrace.toString()});</script></section>`;
+ <script type="application/json" id="gp-data">${data}</script><script>(${raceClient.toString()})(${gapTrace.toString()},${replay ? "null" : buildTools.toString()});${pace.code}</script></section>`;
 }
 const css = `
 #gp{max-width:1190px;margin:auto;width:100%;min-width:0;line-height:1.5}
@@ -362,9 +375,24 @@ const css = `
 #gp summary,#gp #season{cursor:pointer;padding:12px 0;color:var(--mint)}
 #gp #season{display:block}
 #gp .gp-lab,#gp #cup,#gp #review{border-block:1px solid var(--line);margin:12px 0;padding-bottom:6px}
+#gp #car-url,#gp #pace select{max-width:100%;min-width:0}
+#gp #pace{border-block:1px solid var(--line);margin:14px 0;padding-bottom:8px}
+#gp #pace .gp-actions{margin:10px 0}
+#gp #pace label{font-size:14px}
+#gp #pace input[type=range]{width:100%;min-height:44px;accent-color:#55e3c4}
+#gp #pace table{width:100%;font-size:clamp(11px,2.7vw,14px);text-align:right;border-spacing:0}
+#gp #pace td,#gp #pace th{border-bottom:1px solid var(--line);padding:5px 0}
+#gp #pace details[open]{max-height:320px;overflow:auto}
+#gp #pace thead{position:sticky;top:0;background:#0d1519}
+#gp .plans{font-size:14px}
+#gp .plans div{display:flex;gap:2px;margin:5px 0 12px;text-align:center;color:#081714;line-height:28px;font-weight:650}
+#gp .plans span{border-radius:4px;white-space:nowrap;font-size:12px}
+#gp .gp-lab svg{display:block;max-width:285px;margin:auto}
+#gp #pace small{display:block;margin-block:8px}
+#gp #pace label:not([hidden]){display:block;padding-block:10px}
 #gp .gp-lab label{display:block;font-size:14px;margin:12px 0}
 #gp .gp-lab b{float:right;font-weight:500;color:#ffdc40}
-#gp .gp-lab input[type=range]{width:100%;min-height:34px;accent-color:#ffdc40}
+#gp .gp-lab input[type=range]{width:100%;min-height:44px;accent-color:#ffdc40}
 #gp #cup table{width:100%;font-size:14px;text-align:right;margin:12px 0;border-collapse:collapse}
 #gp #cup th:first-child{text-align:left}
 #gp #cup td,#gp #cup th{padding:8px 2px;border-bottom:1px solid var(--line)}
@@ -383,7 +411,7 @@ const css = `
 #gp .gp-head,#gp .gp-controls,#gp .gp-actions{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
 #gp .gp-head span,#gp output{font-size:13px;color:#b5c6ca}
 #gp canvas{width:100%;height:clamp(210px,32vh,365px);display:block}
-#gp .gp-controls input{width:100%;accent-color:#55e3c4;min-height:32px}
+#gp .gp-controls input{width:100%;accent-color:#55e3c4;min-height:44px}
 #gp output{margin-left:auto}
 #gp .gp-table>div{display:grid;grid-template-columns:10% 40% 23% 27%;padding:11px 0;border-top:1px solid var(--line);font-size:clamp(12px,1.35vw,16px);align-items:center}
 #gp .gp-table span:nth-last-child(-n+2){text-align:right}
@@ -419,7 +447,7 @@ const css = `
 @media(max-width:840px){#gp .gp-layout{grid-template-columns:1fr;gap:20px;margin:18px 0}#gp fieldset label{font-size:13px}#gp button,#gp select{font-size:16px}#gp #race button{padding:6px 9px;font-size:14px}#gp .gp-table>div{font-size:clamp(11px,3vw,15px)}}
 `;
 
-function raceClient(gapTrace) {
+function raceClient(gapTrace, buildTools) {
   const root = document.getElementById("gp");
   const q = (s) => root.querySelector(s);
   const {
@@ -437,10 +465,13 @@ function raceClient(gapTrace) {
     rematch,
     replay,
   } = JSON.parse(q("#gp-data").textContent);
+  for (const row of rows)
+    for (let i = 1; i < row.times.length; i++) row.times[i] += row.times[i - 1];
   const t = (ko, eng) => (en ? eng : ko);
   const form = q("form"),
     status = q("[role=status]");
   const lab = q(".gp-lab");
+  if (lab) buildTools(lab, t);
   function tune(changed) {
     if (!lab) return;
     const enter = lab.querySelector("input");
@@ -456,6 +487,20 @@ function raceClient(gapTrace) {
       used -= cut;
     }
     const [p, l, a] = inputs.map((input) => Number(input.value));
+    const radius = (v) => 10 + 10 * v;
+    lab.querySelector("polygon").setAttribute(
+      "points",
+      [
+        [120, 72 - radius(p)],
+        [120 + radius(l), 72],
+        [120, 72 + radius(a)],
+        [120 - radius(4 - a), 72],
+      ].join(" "),
+    );
+    if (changed) {
+      q("#car-message").textContent = "";
+      q("#car-url").hidden = true;
+    }
     const wing = a - 2,
       sign = wing > 0 ? "+" : "";
     const values = [
@@ -638,6 +683,10 @@ function raceClient(gapTrace) {
     points = map(bg, w, h, 16);
     draw();
   }
+  let showingResult;
+  const setText = (el, value) => {
+    if (el.textContent !== value) el.textContent = value;
+  };
   function draw() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -647,7 +696,14 @@ function raceClient(gapTrace) {
       .map((r) => ({ ...r, d: distance(r, elapsed) }))
       .sort((a, b) => b.d - a.d || a.total - b.total);
     const final = elapsed === duration;
-    q("#report").hidden = !final;
+    if (showingResult !== final) {
+      showingResult = final;
+      q("#report").hidden = !final;
+      q("#flag").hidden = !final;
+      q("#column").textContent = final
+        ? t("합계 / 격차", "Total / gap")
+        : t("진행", "Progress");
+    }
     if (pick && final) {
       const winners = rows.filter((r) => r.total === rows[0].total);
       const verdict = winners.includes(pick)
@@ -660,11 +716,7 @@ function raceClient(gapTrace) {
         t(" / 우승 · ", " / Winner · ") +
         winners.map((r) => r.label).join(" & ");
     }
-    q("#flag").hidden = !final;
     if (!elapsed) order.sort((a, b) => a.label.localeCompare(b.label));
-    q("#column").textContent = final
-      ? t("합계 / 격차", "Total / gap")
-      : t("진행", "Progress");
     order.forEach((r, i) => {
       const [pos, car, lap, value] = r.el.children;
       const rank = final || elapsed >= r.total ? r.rank : i + 1;
@@ -678,14 +730,16 @@ function raceClient(gapTrace) {
       if (!elapsed) ranks.clear();
       else if (!prev || prev.rank !== rank)
         ranks.set(r.id, { rank, at: performance.now() });
-      pos.textContent = elapsed ? "P" + rank : "—";
-      lap.textContent = elapsed >= r.lap ? fmt(r.lap) : "—";
-      value.textContent =
+      setText(pos, elapsed ? "P" + rank : "—");
+      setText(lap, elapsed >= r.lap ? fmt(r.lap) : "—");
+      setText(
+        value,
         final || elapsed >= r.total
           ? r.rank === 1
             ? fmt(r.total)
             : gap(r.total - rows[0].total) + " s"
-          : (r.d / n).toFixed(2) + t("랩", " L");
+          : (r.d / n).toFixed(2) + t("랩", " L"),
+      );
       const table = r.el.parentElement;
       if (table.children[i + 1] !== r.el)
         table.insertBefore(r.el, table.children[i + 1]);

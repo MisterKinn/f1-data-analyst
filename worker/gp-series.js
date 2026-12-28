@@ -33,7 +33,14 @@ export function workshop(design, t) {
  <small>${t("F1 2019 기준 차를 개조합니다. 윙을 높이면 다운포스와 공기 저항이 함께 늘어납니다.", "Modify the 2019 reference car. More wing adds both downforce and drag.")}</small>
  <label><input type="checkbox" name="entry" value="custom" ${design ? "checked" : ""}> ${t("KR-01 출전", "Enter KR-01")}</label>
  ${upgrades.map((key, i) => `<label>${names[i]} <b></b><input type="range" min="0" max="4" step="1" name="${key}" value="${levels[i]}"></label>`).join("")}
- <small id="budget" aria-live="polite"></small></details>`;
+ <small id="budget" aria-live="polite"></small>
+ <svg viewBox="0 0 240 145" aria-hidden="true" width="100%" fill="currentColor" text-anchor="middle" font-size="12">
+ <path d="M120 22L170 72L120 122L70 72Z M120 22V122 M70 72H170" fill="none" stroke="currentColor" opacity=".3"/>
+ <polygon fill="#ffdc4033" stroke="#ffdc40" stroke-width="2"/>
+ <text x="120" y="14">${names[0]}</text><text x="204" y="76">${names[1]}</text>
+ <text x="120" y="139">${t("다운포스", "Downforce")}</text><text x="34" y="76">${t("저항 감소", "Low drag")}</text></svg>
+ <div class="gp-actions"><button type="button" id="store-car">${t("설계 저장", "Save build")}</button><button type="button" id="load-car">${t("불러오기", "Load")}</button><button type="button" id="share-car">${t("설계 링크 복사", "Copy build link")}</button></div>
+ <small aria-live="polite" id="car-message"></small><input readonly hidden id="car-url"></details>`;
 }
 export const points = [25, 18, 15, 12, 10, 8];
 export function standings(rounds) {

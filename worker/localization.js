@@ -3,6 +3,10 @@ import {setupTranslations} from './briefing-guide.js';
 export const translations = {
  "나만의 레이싱카":"Build your car",
  "가상 챔피언십":"Virtual championship",
+ "피트 전략 비교":"Pit strategy",
+ "설계 저장":"Save build",
+ "설계 링크 복사":"Copy build link",
+ "랩별 기록과 누적 격차":"Lap times and cumulative gap",
  "격차와 추월 다시 보기":"Replay gaps and passes",
  "예선 리플레이":"Qualifying replay",
  "대결 링크 복사":"Copy race link",
