@@ -1482,7 +1482,7 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
   const update = () => {
     if (pending) return; pending = true;
     // Coalesce initial tab/selection events without waiting for a visible frame.
-    const schedule = !lastView && document.querySelector('.grid-duel') ? setTimeout : requestAnimationFrame;
+    const schedule = !lastView || state.view === 'compare' ? setTimeout : requestAnimationFrame;
     schedule(() => {
       pending = false;
       if (life?.signal.aborted) return;
