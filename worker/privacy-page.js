@@ -5,7 +5,8 @@
 export function privacyPage(lang = 'ko') {
  const t = (ko, en) => (lang === 'en' ? en : ko);
  const li = items => `<ul>${items.map(x => `<li>${x}</li>`).join('')}</ul>`;
- return `<div class="privacy-page" data-no-translate><section class="hero"><h1>${t('개인정보 처리방침', 'Privacy notice')}</h1><p class="lead">${t('꽁보다는 로그인하지 않아도 모든 시뮬레이터와 일정을 쓸 수 있습니다. 로그인했을 때만 아래 정보를 저장합니다.', 'Every simulator and schedule works without signing in. The information below is stored only when you sign in.')}</p></section>
+ return `<div class="privacy-page" data-no-translate><section class="hero"><h1>${t('개인정보 처리방침', 'Privacy notice')}</h1><p class="lead">${t('꽁보다는 로그인하지 않아도 모든 시뮬레이터와 일정을 쓸 수 있습니다.', 'Every simulator and schedule works without signing in.')}</p></section>
+<section class="panel"><h2>${t('이용 통계','Usage statistics')}</h2><p>${t('로그인과 무관하게 주요 페이지에서 조작이 있을 때 날짜별 활동 횟수와 브라우저 추정 수를 집계합니다. 브라우저에 마지막 집계 날짜만 저장하며 통계에 계정, IP 주소, 방문 URL을 기록하지 않습니다. 브라우저의 추적 거부(DNT) 또는 GPC가 켜져 있으면 집계하지 않습니다.','When you interact with core pages, we count daily activity and estimate active browsers regardless of sign-in. Only the last count date is saved locally for this purpose. Counters contain no account, IP address or page URL. DNT and GPC opt out.')}</p></section>
 <section class="panel"><h2>${t('로그인하면 저장하는 것', 'What we store when you sign in')}</h2>${li([
   t('Google 계정의 고유 ID, 이메일 주소, 이름 — 본인 확인과 계정 연결에만 씁니다.', 'Your Google account ID, email address and name, used only to identify you and link your account.'),
   t('직접 저장한 설정 — 좋아하는 팀·드라이버·제조사, 화면 모드, AI 답변 지침(최대 4,000자).', 'Settings you save yourself: favourite team, drivers and manufacturer, display mode, and AI answer instructions (up to 4,000 characters).'),

@@ -343,7 +343,7 @@ export function circuitFit(car, vs, start=0) {
   return result;
 }
 
-export function simulationPage(query = {}, lang = 'ko', liveEnergy = null, firstView = null) {
+export function simulationPage(query = {}, lang = 'ko', liveEnergy = null, firstView = null, previewRival = '') {
   lang = lang === 'en' ? 'en' : 'ko';
   const t = T[lang], ids = trackOrder(lapsimTracks);
   if (!ids.length) return `<section class="hero ls-hero"><h1>${esc(t.h1)}</h1><p class="lead">${esc(t.pending)} · ${esc(t.pendingLead)}</p></section>`;
@@ -383,7 +383,8 @@ export function simulationPage(query = {}, lang = 'ko', liveEnergy = null, first
   // first render on the server with the same code the browser uses
   // firstView (first-view job, stage 4): the stored view of this car's first view, so the page arrives as the browser will show it
   const stored = firstView && firstView(data, carId);
-  const view = stored ? storedPaint(stored, data) : computeView(K, data, {carId, compareId: '', mode: 'real', manual: null, active: {}, strength: 1, evo: null, ...carStartOptions(data, carId)}, {renderMap, renderTrace, evolutionDelta, evolutionCurve, lineTrack, brakeZones, lapChannels});
+  const view = stored ? storedPaint(stored, data) : computeView(K, data, {carId, compareId: previewRival, cardOnly: !!previewRival, mode: 'real', manual: null, active: {}, strength: 1, evo: null, ...carStartOptions(data, carId)}, {renderMap, renderTrace, evolutionDelta, evolutionCurve, lineTrack, brakeZones, lapChannels});
+  if (previewRival) return view.cmpRows;
   const options = ids.map(k => `<option value="${esc(k)}"${k === id ? ' selected' : ''}>${esc(trackLabel(k, lapsimTracks[k]))}</option>`).join('');
   // cascade: series → rules/class (the car models of that series); series without a model yet are listed as coming soon
   const seriesOf = k => cars[k].series || 'f1', curSeries = seriesOf(carId);
@@ -986,6 +987,9 @@ function computeView(K, data, state, R) {
   const cmpIds = (state.compareIds || (state.compareId ? [state.compareId] : [])).filter((k, j, a) => k && k!==state.carId && data.cars[k] && a.indexOf(k) === j).slice(0, 2);
   const cmpRaws = cmpIds.map(k => run(data.cars[k])), cmpFix = cmpRaws.map((r, j) => corrected(data.cars[cmpIds[j]], r));
   const cmps = cmpRaws.map((r, j) => Object.assign({}, r, {lapTime: cmpFix[j].lapTime}));
+  const allIds = [state.carId].concat(cmpIds), allRes = [{r: res, f: fixd}].concat(cmps.map((c, j) => ({r: c, f: cmpFix[j]})));
+  const cmpRows = allIds.map((k, j) => { const {r, f} = allRes[j]; return {car: data.cars[k].label, lap: r.lapTime, gap: r.lapTime - res.lapTime, sectors: f.sectors, vmax: r.vMaxKph, vmin: r.vMinKph}; });
+  if (state.cardOnly) return {cmpRows};
   const cmpRaw = cmpRaws[0] || null, cmp = cmps[0] || null;
   const fmt = s => { if (!Number.isFinite(s)) return '–'; const m = Math.floor(s / 60); return (m ? m + ':' : '') + (s - m * 60).toFixed(3).padStart(m ? 6 : 5, '0'); };
   const sectors = fixd.sectors;
@@ -1265,8 +1269,6 @@ function computeView(K, data, state, R) {
   const carIdx = s0 => { const m = /ls-line-(\d)/.exec(s0.cls || ''); return m ? +m[1] : s0.cls === 'ls-cap' ? 'cap' : 0; };
   const tel = {len: nP * d.ds, cars: [sel.label].concat(cmpIds.map(k => data.cars[k].label)), lanes: lanes.map(([key, title, unit, ds, ser]) => ({key, title, name: key === 'speedModel' ? (data.lang === 'en' ? 'Model speed' : '모델 속도') : TL.short[key], unit, ds, ser: ser.map(v => Array.isArray(v) ? {v, car: 0} : {v: v.v, car: carIdx(v)})}))};
   // compare table: lap, gap, sectors and speeds of every car, also exported as CSV
-  const allIds = [state.carId].concat(cmpIds), allRes = [{r: res, f: fixd}].concat(cmps.map((c, j) => ({r: c, f: cmpFix[j]})));
-  const cmpRows = allIds.map((k, j) => { const {r, f} = allRes[j]; return {car: data.cars[k].label, lap: r.lapTime, gap: r.lapTime - res.lapTime, sectors: f.sectors, vmax: r.vMaxKph, vmin: r.vMinKph}; });
   // brakes of the simulated lap: zones, the hardest one next to Brembo's published figures, regen split
   let brakeHtml = '';
   const BD = data.brakes;

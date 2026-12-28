@@ -20,7 +20,9 @@ import {trackMaps} from './track-map-data.js';
 import {chooseLanguage,translateHtml,translations,translateText} from './localization.js';
 import {gridClient,gridCss,duel} from './grid.js';
 import {garagePage} from './garage.js';
-import {grandPrixPage} from './grand-prix.js';
+import {raceShare} from './race-card.js';
+import {enhancePage} from './reading-guide.js';
+import {grandPrix,grandPrixPage} from './grand-prix.js';
 import {strategyPage,lapsimScript} from './simulation.js';
 import {simulationPageCached} from './simulation-cache.js';
 import {bopPage} from './bop-page.js';
@@ -191,10 +193,10 @@ export function websiteRoute(request,identity={}){
  }
  const authenticated=identity.google||platformIdentity(request);
  const user=authenticated?(localizedAccountName(chooseLanguage(request),authenticated,identity.accountInfo?.account,platformIdentity(request))||'내 계정'):null;
- let content,type='text/html; charset=utf-8',responseStatus=200;
+ let race,content,type='text/html; charset=utf-8',responseStatus=200;
  const plainAsset=plainIdentityAsset(path);
  if(path==='/robots.txt')return new Response(request.method==='HEAD'?null:createRobotsTxt(url.origin),{headers:{'content-type':'text/plain; charset=utf-8','cache-control':'public, max-age=300'}});
- if(path==='/sitemap.xml')return new Response(request.method==='HEAD'?null:createSitemapXml(url.origin),{headers:{'content-type':'application/xml; charset=utf-8','cache-control':'public, max-age=300'}});
+ if(path==='/sitemap.xml')return new Response(request.method==='HEAD'?null:createSitemapXml(url.origin,FEATURES.fullSite),{headers:{'content-type':'application/xml; charset=utf-8','cache-control':'public, max-age=300'}});
  if(plainAsset){content=plainAsset;type='image/svg+xml';}
  else if(path.startsWith('/assets/fonts/')&&fontAssets[path.slice(14).replace(/\.woff2$/,'')]){content=Uint8Array.from(atob(fontAssets[path.slice(14).replace(/\.woff2$/,'')]),c=>c.charCodeAt(0));type='font/woff2';}
  else if(path==='/api/race-calendar'){content=JSON.stringify({events:calendarEvents.map(e=>({...e,sessions:sessionSchedule[e.id]||[],seriesIds:[e.series,...(e.seriesAliases||[])]})),circuits:circuitInfo,trackMaps,checkedAt:calendarReviewedAt,supported:championships.filter(c=>c.group!=='reference').map(c=>c.slug)});type='application/json; charset=utf-8';}
@@ -223,7 +225,7 @@ export function websiteRoute(request,identity={}){
  else if(path==='/guide'&&FEATURES.fullSite)content=layout('이용 방법',`<section class="hero guide-hero"><h1>찾아보기 번거로운 기록을<br><em>대신 읽고, 쉽게 설명합니다</em></h1><p class="lead">Claude나 ChatGPT에 꽁보다를 연결하면 레이스 중에는 핵심만 짧게, 경기가 끝나면 원인까지 자세히 알려 드립니다.</p></section>${install({user,crew:identity.crewRegistered,deleted:identity.accountInfo?.account?.deleted})}<section class="guide-block"><h2>이렇게 알려 드립니다</h2><div class="answer-modes"><article class="answer-mode"><h3>레이스 중에는 짧게</h3><p>순위·격차·타이어·피트처럼 지금 필요한 것만 두세 문장으로 답합니다. 실시간 수신이 확인된 F1·WEC 세션에서 이용할 수 있습니다.</p></article><article class="answer-mode"><h3>경기가 끝나면 자세히</h3><p>왜 그런 결과가 나왔는지 랩·섹터 그래프, 전략 비교, 규정 원문과 함께 설명합니다. IMSA·Formula E 등 다른 대회도 공식 기록으로 분석합니다.</p></article><article class="answer-mode"><h3>묻지 않아도 먼저</h3><p>꽁보다를 켠 대화에서는 페널티·그리드 변경, 트랙 보수, 레이스 디렉터 지시처럼 결과에 영향을 주는 FIA 공식 문서를 먼저 확인해 알려 드립니다.</p></article></div></section><section class="guide-block guide-examples"><h2>이렇게 물어보세요</h2>${analysisDemo(chooseLanguage(request))}</section>`,path,user);
  else if(path==='/resources')content=layout('유용한 사이트',resources(),path,user);
  else if(path==='/garage')content=layout('Garage',garagePage(Object.fromEntries(url.searchParams),chooseLanguage(request)),path,user);
- else if(path==='/grand-prix')content=layout('Grand Prix',grandPrixPage(url.searchParams,chooseLanguage(request)),path,user);
+ else if(path==='/grand-prix')content=layout('Grand Prix',grandPrixPage(url.searchParams,chooseLanguage(request),race=grandPrix(url.searchParams)),path,user);
  else if(path==='/strategy')content=layout('StrategySim',strategyPage(Object.fromEntries(url.searchParams),chooseLanguage(request)),path,user);
  else if(path==='/racing'||(path==='/'&&url.searchParams.has('series')&&!FEATURES.fullSite))content=layout('Racing','<h1>Racing</h1><div class="home-calendar">'+calendarSection()+'</div>'+seriesSection(url.searchParams.get('series'),chooseLanguage(request)),'/racing',user);
  else if(path==='/story')content=layout('꽁보다 소개',meaning+whyKongboda(chooseLanguage(request)),path,user);
@@ -237,7 +239,8 @@ export function websiteRoute(request,identity={}){
  else if(path==='/about')return Response.redirect(new URL('/',request.url).href,301);
  else {const c=championships.find(c=>path==='/championships/'+c.slug);if(c&&FEATURES.fullSite)content=layout(c.name,explore(c),path,user);else if(c)return Response.redirect(new URL('/racing?series='+c.slug+'#series',request.url).href,302);} // the full site keeps its series pages
  if(content===undefined){if(path.startsWith('/api/')||path.startsWith('/assets/')||path==='/mcp'||path.startsWith('/.well-known/'))return null;responseStatus=404;content=layout('페이지를 찾을 수 없습니다',`<section class="hero not-found"><h1>페이지를 찾을 수 없습니다</h1><p>주소가 바뀌었거나 현재 제공하지 않는 페이지입니다.</p><div class="actions"><a class="button primary" href="/">홈으로 돌아가기</a><a class="button" href="/simulation">랩 시뮬레이터</a><a class="button" href="/bop">BoP 시뮬레이터</a></div></section>`,path,user);}
- if(type.startsWith('text/html')){if(identity.accountInfo?.account?.deleted)content=content.replace(/<button\b[^>]*data-copy="https:\/\/kongboda-motorsports\.vercel\.app\/mcp"[^>]*>[^<]*<\/button>/g,'');const language=chooseLanguage(request);if(language==='ko')content=content.replace(/<p class="tag">YOUR RACE ENGINEER<\/p>/g,'');content=translateHtml(content,language).replace('<option value="'+language+'">','<option value="'+language+'" selected>');content=versionScriptUrls(applySiteMetadata(content,{origin:url.origin,pathname:path,language}));}
+ if(type.startsWith('text/html')){if(identity.accountInfo?.account?.deleted)content=content.replace(/<button\b[^>]*data-copy="https:\/\/kongboda-motorsports\.vercel\.app\/mcp"[^>]*>[^<]*<\/button>/g,'');const language=chooseLanguage(request);if(language==='ko')content=content.replace(/<p class="tag">YOUR RACE ENGINEER<\/p>/g,'');content=translateHtml(content,language).replace('<option value="'+language+'">','<option value="'+language+'" selected>');const share=raceShare(path,url.searchParams,race,language==='en');
+ content=versionScriptUrls(applySiteMetadata(enhancePage(content,path,language),{origin:url.origin,pathname:path,language,share,invalid:path==='/grand-prix'&&!race}));}
  return new Response(request.method==='HEAD'?null:content,{status:responseStatus,headers:{'content-type':type,'cache-control':path.startsWith('/assets/')?(type==='font/woff2'?'public, max-age=86400':/\.js$/.test(path)&&scriptBuilders[path.slice(8,-3)]&&url.searchParams.get('v')===scriptVersion(path.slice(8,-3))?'public, max-age=31536000, immutable':'public, max-age=300, must-revalidate')+ASSET_EDGE:'private, no-store','x-content-type-options':'nosniff'}});
 }
 

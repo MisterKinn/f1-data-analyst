@@ -65,7 +65,7 @@ const SERIES = {
 };
 
 export const publicSitePaths = Object.freeze([
-  '/', '/about', '/guide', '/resources', '/simulation', '/garage', '/grand-prix', '/strategy', '/racing', '/story', '/setup', '/bop', '/ai', '/privacy',
+  '/', '/guide', '/resources', '/simulation', '/garage', '/grand-prix', '/strategy', '/racing', '/story', '/setup', '/bop', '/ai', '/privacy',
   ...Object.keys(SERIES).map(slug => `/championships/${slug}`),
 ]);
 
@@ -112,12 +112,18 @@ export function metadataForPath(pathname, language = 'ko') {
 }
 
 /** Apply after localization so translated text cannot alter canonical URLs or meta values. */
-export function applySiteMetadata(html, { origin, pathname = '/', language } = {}) {
+export function applySiteMetadata(html, { origin, pathname = '/', language, share, invalid } = {}) {
   const lang = language || (/<html\b[^>]*\blang\s*=\s*["']en(?:-[^"']*)?["']/i.test(html) ? 'en' : 'ko');
   const metadata = metadataForPath(pathname, lang);
   const canonical = `${siteOrigin(origin)}${metadata.path}`;
   const meta = (name, value, property = false) => `<meta ${property ? 'property' : 'name'}="${name}" content="${escapeMarkup(value)}">`;
+  const image=share?.image ? siteOrigin(origin)+'/race-card.png?'+share.image : siteOrigin(origin)+'/assets/og'+(lang==='en'?'-en':'')+'.png';
+  if(share?.title)metadata.title=share.title;
+  if(share?.description)metadata.description=share.description;
+  if(invalid||share?.challenge)metadata.indexable=false;
   const tags = [
+    metadata.indexable ? '<script type="application/ld+json">'+JSON.stringify({'@context':'https://schema.org','@type':pathname==='/'?'WebSite':'WebPage',url:canonical,name:metadata.title,inLanguage:lang}).replaceAll('<','\\u003c')+'</script>' : '',
+    meta('twitter:image',image),
     `<title>${escapeMarkup(metadata.title)}</title>`,
     meta('description', metadata.description),
     meta('robots', metadata.indexable ? 'index,follow' : 'noindex,follow'),
@@ -126,9 +132,9 @@ export function applySiteMetadata(html, { origin, pathname = '/', language } = {
     meta('og:site_name', SITE_NAMES[metadata.language], true),
     meta('og:title', metadata.title, true),
     meta('og:description', metadata.description, true),
-    meta('og:url', canonical, true),
+    meta('og:url', canonical+(share?.query?'?'+share.query:''), true),
     meta('og:locale', metadata.language === 'en' ? 'en_US' : 'ko_KR', true),
-    meta('og:image', `${siteOrigin(origin)}/assets/og${metadata.language === 'en' ? '-en' : ''}.png`, true),
+    meta('og:image', image, true),
     meta('og:image:width', '1200', true),
     meta('og:image:height', '630', true),
     meta('twitter:card', 'summary_large_image'),
@@ -140,7 +146,7 @@ export function applySiteMetadata(html, { origin, pathname = '/', language } = {
       .replace(/<title\b[^>]*>[\s\S]*?<\/title\s*>/gi, '')
       .replace(/<meta\b(?=[^>]*\b(?:name|property)\s*=\s*["'](?:description|robots|og:[^"']+|twitter:[^"']+)["'])[^>]*>/gi, '')
       .replace(/<link\b(?=[^>]*\brel\s*=\s*["']canonical["'])[^>]*>/gi, '');
-    return `<head${attributes}>${cleaned}\n${tags}\n</head>`;
+    return `<head${attributes}><meta charset="utf-8">${tags}\n${cleaned.replace(/<meta\s+charset=[^>]*>/i,'')}\n</head>`;
   });
 }
 
@@ -149,8 +155,8 @@ export function createRobotsTxt(origin) {
   return ['User-agent: *', 'Allow: /', 'Disallow: /account', 'Disallow: /display', 'Disallow: /auth/', 'Disallow: /api/', 'Disallow: /mcp', 'Disallow: /signin-with-chatgpt', 'Disallow: /signout-with-chatgpt', 'Disallow: /callback', `Sitemap: ${base}/sitemap.xml`, ''].join('\n');
 }
 
-export function createSitemapXml(origin) {
+export function createSitemapXml(origin, fullSite=true) {
   const base = siteOrigin(origin);
-  const urls = publicSitePaths.map(path => `  <url><loc>${escapeMarkup(`${base}${path}`)}</loc></url>`).join('\n');
+  const urls = publicSitePaths.filter(path=>path!=="/about"&&(fullSite||!(path==="/guide"||path.startsWith("/championships/")))).map(path => `  <url><loc>${escapeMarkup(`${base}${path}`)}</loc></url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }

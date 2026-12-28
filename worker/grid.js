@@ -5,14 +5,15 @@ import { lapsimF1Poles } from "./lapsim/f1-poles-data.js";
 export const poleSnapshot = Object.fromEntries(["2025","2026"].map(year =>
   [year, Object.values(lapsimF1Poles).filter(track => track[year]?.lap > 0).length]));
 
-export function duel(lang, page) {
-  const t = (k, e) => lang === "en" ? e : k;
-  const races = [
+export const featuredRaces = [
     ["monza","2027","2026","몬자","Monza","F1 2027 vs 2026","2027년 F1은 얼마나 빨라질까?","How quick could a 2027 F1 car be?"],
     ["spa-francorchamps","2026","wec-lmh","스파","Spa","F1 2026 vs LMH","F1과 르망 하이퍼카가 맞붙으면?","F1 against a Le Mans Hypercar?"],
     ["monte-carlo","2025","2026","모나코","Monaco","F1 2025 vs 2026","좁은 시가지에선 어느 차가 유리할까?","Which car suits tight city streets?"],
     ["le-mans","wec-lmh","wec-lmdh","르망","Le Mans","LMH vs LMDh","두 하이퍼카의 차이는 어디서 날까?","Where do the Hypercars gain time?"],
   ];
+export function duel(lang, page) {
+  const races=featuredRaces;
+  const t = (k, e) => lang === "en" ? e : k;
   const link = ([track,car,vs]) => `/simulation?track=${track}&car=${car}&vs=${vs}#compare`;
   const choices = races.map((r,i) => {
     const poles = r.slice(1,3).map(year => lapsimF1Poles[r[0]]?.[year]?.lap || 0);

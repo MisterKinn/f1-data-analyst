@@ -106,10 +106,19 @@ export function raceQuery(race, track = race.track, from) {
   return query;
 }
 
-export function grandPrixPage(params, lang) {
+export function challengeQuery(race) {
+  const q = raceQuery({
+    ...race,
+    rows: [...race.rows].sort((a, b) => a.id.localeCompare(b.id)),
+  });
+  q.set("challenge", "1");
+  return q;
+}
+
+export function grandPrixPage(params, lang, race = grandPrix(params)) {
   const en = lang === "en",
     t = (ko, eng) => (en ? eng : ko);
-  const race = grandPrix(params);
+  const challenge = params.get("challenge") === "1";
   if (!race)
     return `<section data-no-translate><h1>${t("서로 다른 차를 2대 이상 골라 주세요.", "Choose at least two different cars.")}</h1><a href="/grand-prix">${t("다시 선택하기", "Choose again")} ↗</a></section>`;
   const {
@@ -126,7 +135,7 @@ export function grandPrixPage(params, lang) {
   const available = replay
     ? circuits.filter((id) => Object.hasOwn(archive, id))
     : circuits;
-  const from = params.get("from");
+  const from = challenge ? null : params.get("from");
   const previous =
     from !== track && available.includes(from)
       ? grandPrix(raceQuery(race, from))
@@ -198,6 +207,7 @@ export function grandPrixPage(params, lang) {
     ...race,
     name,
     en,
+    invite: String(challengeQuery(race)),
     query: String(raceQuery(race, track, previous?.track)),
     rematch: String(raceQuery(race, track, track)),
   }).replaceAll("<", "\\u003c");
@@ -236,6 +246,20 @@ export function grandPrixPage(params, lang) {
  <button class="primary">${replay ? t("예선 기록 불러오기", "Load qualifying laps") : t("이 조건으로 대결하기", "Run this race")} ↗</button>
  <small role="status"></small></form>
  <section id="race">
+ <small>${replay ? t("실측 예선 랩 · 위치는 추정", "Recorded qualifying laps · estimated positions") : t("LapSim 예상 기록 · 같은 조건의 한 랩 반복", "LapSim estimate · repeated flying lap")}</small>
+ ${
+   challenge
+     ? `<div id="picks"><strong>${t("어느 차가 이길까요? 한 대를 고르면 출발합니다.", "Pick the winner to start the race.")}</strong><div class="gp-actions">${[
+         ...rows,
+       ]
+         .sort((a, b) => a.label.localeCompare(b.label))
+         .map(
+           (r) =>
+             `<button type="button" data-pick="${r.id}">${r.label}</button>`,
+         )
+         .join("")}</div></div><p aria-live="polite" id="prediction"></p>`
+     : ""
+ }
  <div class="gp-head"><strong>${name}</strong><span>${replay ? "2023 × 2024 · QUALIFYING" : `${count} ${count === 1 ? "LAP" : "LAPS"} · ${airTempC}° / ${trackTempC}°`}</span></div>
  <div class="gp-stage"><div id="lights" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><b id="flag" hidden>🏁 FINISH</b>
  <canvas aria-label="${t("서킷 위 각 차의 위치", "Car positions on the circuit")}"></canvas>
@@ -248,7 +272,7 @@ export function grandPrixPage(params, lang) {
  </div>
  <div class="gp-table"><div><span>${t("순위", "Pos")}</span><span>${t("차", "Car")}</span><span>${t("한 랩", "Lap time")}</span><span id="column">${t("합계 / 격차", "Total / gap")}</span></div>
  ${rows.map((r) => `<div data-id="${r.id}"><b></b><strong style="color:${r.color}">${r.label}</strong><span></span><span></span></div>`).join("")}</div>
- <div class="gp-actions"><button id="finish">${t("최종 결과", "Finish")}</button><button id="copy">${t("대결 링크 복사", "Copy race link")}</button><button id="save">${t("결과 PNG 저장", "Save result PNG")}</button></div>
+ <div class="gp-actions"><button id="finish">${t("최종 결과", "Finish")}</button><button id="invite">${t("친구에게 도전장 보내기", "Challenge a friend")}</button><button id="copy">${t("대결 링크 복사", "Copy race link")}</button><button id="save">${t("결과 PNG 저장", "Save result PNG")}</button></div>
  <small aria-live="polite" id="feedback"></small><input hidden readonly id="manual" aria-label="URL">
  ${analysis}
  <label class="gp-rematch">${t("다른 서킷에서 재대결", "Rematch on another circuit")}<select id="next">${available
@@ -265,7 +289,7 @@ export function grandPrixPage(params, lang) {
      : `
  <p>${t("고스트 레이스 · 건조 노면, 무풍. LapSim의 동일 조건 단일 랩을 반복해 완주 시간을 계산합니다. 정지 출발, 차량 간 간섭, 연료·타이어 변화와 피트스톱은 반영하지 않습니다. 실제 경기 기록이나 공식 순위가 아닙니다.", "Ghost race · dry and still. Finish time repeats one LapSim flying lap under fixed conditions. Standing starts, traffic, fuel changes, tyre wear and pit stops are excluded. These are model results, not official times.")}</p>
  ${trackWarn(track, tracks[track]) ? `<p>⚠️ ${t("이 서킷은 예측 오차가 클 수 있습니다.", "Predictions may be less reliable at this circuit.")}</p>` : ""}
- <a href="/simulation?track=${track}&amp;car=${rows[0].id}&amp;vs=${rows[1].id}#compare">${t("1위와 2위 차를 LapSim에서 자세히 비교하기", "Compare the top two in LapSim")} ↗</a>
+ <a id="top-two" href="/simulation?track=${track}&amp;car=${rows[0].id}&amp;vs=${rows[1].id}#compare">${t("1위와 2위 차를 LapSim에서 자세히 비교하기", "Compare the top two in LapSim")} ↗</a>
  <small>${t("LapSim에서는 세션별 날씨와 기록 보정이 적용돼 결과가 달라질 수 있습니다.", "LapSim can differ due to session weather and recorded-lap corrections.")}</small>
  `
  }
@@ -346,6 +370,7 @@ function raceClient() {
     count,
     airTempC,
     trackTempC,
+    invite,
     query,
     rematch,
     replay,
@@ -379,16 +404,40 @@ function raceClient() {
     lights = q("#lights");
   const urlFor = (params) =>
     location.origin + "/grand-prix?" + params + "#race";
-  q("#copy").onclick = async () => {
+  let pick;
+  const picks = q("#picks");
+  if (picks) {
+    const lock = (locked) => {
+      for (const el of [seek, play, q("#finish"), q("#save"), q("#copy")])
+        el.disabled = locked;
+      for (const el of [q("#rematch"), q(".gp-rematch"), q("#top-two")])
+        if (el) el.style.display = locked ? "none" : "";
+    };
+    lock(true);
+    picks.onclick = (e) => {
+      pick = rows.find((r) => r.id === e.target.dataset.pick);
+      if (!pick) return;
+      picks.style.display = "none";
+      lock(false);
+      q("#prediction").textContent = t("내 선택 · ", "My pick · ") + pick.label;
+      play.focus({ preventScroll: true });
+      play.click();
+    };
+  }
+  q("#copy").onclick = () => copy(query);
+  q("#invite").onclick = () => copy(invite);
+  async function copy(link) {
     manual.hidden = true;
     try {
-      await navigator.clipboard.writeText(urlFor(query));
+      await navigator.clipboard.writeText(urlFor(link));
       feedback.textContent = t(
-        "대결 링크를 복사했습니다.",
-        "Race link copied.",
+        link === invite
+          ? "도전장 링크를 복사했습니다. 친구에게 붙여 넣어 주세요."
+          : "대결 링크를 복사했습니다.",
+        link === invite ? "Challenge link copied." : "Race link copied.",
       );
     } catch {
-      manual.value = urlFor(query);
+      manual.value = urlFor(link);
       manual.hidden = false;
       manual.select();
       feedback.textContent = t(
@@ -396,7 +445,7 @@ function raceClient() {
         "Copy the selected link.",
       );
     }
-  };
+  }
   const next = q("#next");
   next.onchange = () => {
     const params = new URLSearchParams(rematch);
@@ -484,6 +533,18 @@ function raceClient() {
       .sort((a, b) => b.d - a.d || a.total - b.total);
     const final = elapsed === duration;
     q("#report").hidden = !final;
+    if (pick && final) {
+      const winners = rows.filter((r) => r.total === rows[0].total);
+      const verdict = winners.includes(pick)
+        ? t("적중!", "Correct!")
+        : t("아쉬워요!", "Close!");
+      q("#prediction").textContent =
+        verdict +
+        t(" 내 선택 · ", " My pick · ") +
+        pick.label +
+        t(" / 우승 · ", " / Winner · ") +
+        winners.map((r) => r.label).join(" & ");
+    }
     q("#flag").hidden = !final;
     if (!elapsed) order.sort((a, b) => a.label.localeCompare(b.label));
     q("#column").textContent = final
@@ -606,10 +667,14 @@ function raceClient() {
   resize();
   // The result starts hidden. Wait for the page layout before following its anchor.
   if (location.hash === "#report" && elapsed === duration) {
-    window.addEventListener("load", () => {
-      if (!q("#report").hidden)
-        q("#report").scrollIntoView({ behavior: "instant", block: "center" });
-    }, { once: true });
+    window.addEventListener(
+      "load",
+      () => {
+        if (!q("#report").hidden)
+          q("#report").scrollIntoView({ behavior: "instant", block: "center" });
+      },
+      { once: true },
+    );
   }
   new ResizeObserver(resize).observe(canvas);
   q("#save").onclick = () => {

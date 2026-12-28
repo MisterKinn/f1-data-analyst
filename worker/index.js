@@ -29,9 +29,13 @@ export {buildLiveBriefing} from './live-briefing.js';
 
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 const SOURCE_POLICY={records:'FIA documents, championship standings and cited web search (F1)',wec_post_session:'Al Kamel official WEC results',live_session:'FastF1',f1_post_session:'OpenF1 (on demand, not stored)',official_evidence:'FIA',rule:'Route by task: FastF1 directly for live sessions, OpenF1 tools for completed-session laps and telemetry, FIA documents and cited web search for published F1 records, Al Kamel for published WEC sessions, FIA for official documents.',records_fields:['seasons','events','session_results','grid','standings','driver_team_history','statistics','circuits','manufacturers'],live_fields:['lap_sector_state','tyre_stints','weather','race_control','session_status','team_radio_metadata','audio_stream_links','latest_car_data','latest_position'],official_fields:['regulations','ADUO','car_updates','PU_usage','driver_meeting','steward_decisions'],historical_fastf1:true,car_telemetry:true,telemetry_mode:'session_accumulation_and_fastf1_historical_reload',complete_lap_telemetry:true,requires_local_collector:true,live_fallback:false,errors_are_not_missing_data:true};
+import {raceCard} from './race-card.js';
+import {countUsage,usagePage} from './usage.js';
 export default{async fetch(request,env,ctx){
  const deployment=await deployRoute(request,env);if(deployment)return deployment;
  const path=new URL(request.url).pathname;
+ if(path==='/race-card.png')return raceCard(request);
+ if(path==='/api/usage')return countUsage(request,env);
  const firebase=firebaseIdentity(request);
  const hostUpload=FEATURES.liveTiming?await hostCollectorRoute(request,env):null;if(hostUpload)return hostUpload;
  const kit=FEATURES.liveTiming?collectorKitRoute(request):null;if(kit)return kit;
@@ -50,6 +54,7 @@ export default{async fetch(request,env,ctx){
  const raceResults=await raceResultsRoute(request,env);if(raceResults)return raceResults;
  const auth=await googleAuthRoute(request,env);if(auth)return auth;
  const google=firebase||(!path.startsWith('/assets/')&&!path.startsWith('/api/')&&path!=='/mcp'?await googleIdentity(request,env):null);
+ if(path==='/usage')return google&&await isOwner(env,google)?usagePage(env):new Response(null,{status:404,headers:{'cache-control':'private, no-store'}});
  const alertsOwner=/^\/(?:alerts$|api\/push\/|api\/doc-alerts\/)/.test(path)&&google?await isOwner(env,google):false;
  const alertsResponse=await alertsRoute(request,env,{google,owner:alertsOwner,ctx});if(alertsResponse)return alertsResponse;
  const fleetAdmin=FEATURES.liveTiming?await fleetAdminRoute(request,env,google):null;if(fleetAdmin)return fleetAdmin;
