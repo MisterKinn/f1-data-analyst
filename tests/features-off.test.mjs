@@ -12,6 +12,9 @@ test('production home introduces the simulators before the example and keeps cal
  const saved={...FEATURES};Object.assign(FEATURES,{liveTiming:false,fullSite:false});
  try{
   const home=await page('/');
+  assert.match(home.html,/\/assets\/website-compact\.js\?v=/);
+  assert.match(home.html,/\/assets\/language-ko\.js\?v=/);
+  assert.doesNotMatch(home.html,/\/assets\/race-features\.js/);
   assert.match((await page('/racing')).html,/data-race-calendar="week"/);
   const main=home.html.match(/<main[\s\S]*?<\/main>/)[0];
   assert.doesNotMatch(main,/id="championships"|connect-section|id="ci"/);

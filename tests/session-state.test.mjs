@@ -30,7 +30,8 @@ test('published ends override standard duration; WEC races span midnight; unknow
 test('home exposes independent F1/WEC badge anchors and client updates row states without rebuilding cards',async()=>{
  const html=await websiteRoute(new Request('https://test/',{headers:{cookie:'kongboda_lang=ko'}})).text();
  assert.match(html,/data-live-series="f1"/);assert.match(html,/data-live-series="wec"/);
- assert.match(html,/session-time\.session-finished time/);assert.match(html,/prefers-reduced-motion/);
+ const styles=await websiteRoute(new Request(new URL(html.match(/href="(\/assets\/site\.css\?v=\w+)"/)[1],'https://test/'))).text();
+ assert.match(styles,/session-time\.session-finished time/);assert.match(styles,/prefers-reduced-motion/);
  const script=await websiteRoute(new Request('https://test/assets/race-features.js')).text();
  new Function(script);
  assert.match(script,/refreshSessionStates/);assert.match(script,/visibilitychange/);assert.match(script,/15000/);

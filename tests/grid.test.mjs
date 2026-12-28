@@ -119,7 +119,11 @@ test("each home matchup has a public simulator fragment and a direct comparison 
         view: "compare", compareIds: [searchParams.get("vs")] };
       assert.ok(key === viewBuildKey(lapsimScriptVersion(), JSON.stringify(data)) + ":" + canonJson(state), path);
       assert.equal(v.cmpRows.length, 2);
-      assert.ok(v.mapArgs && v.tel && v.cmpRows.every(r => r.lap > 0));
+      assert.ok(v.mapSvg && v.tel.len && v.cmpRows.every(r => r.lap > 0));
+      assert.equal(v.mapArgs, undefined);
+      assert.equal(v.tel.lanes, undefined);
+      assert.equal(v.traceSvg.match(/class="ls-lane"/g)?.length, 1);
+      assert.ok(v.traceSvg.includes("ls-line-0"));
       if (track === "le-mans") assert.deepEqual(v.cmpRows.map(r => +r.lap.toFixed(3)), [203.406, 202.505]);
     }
   }

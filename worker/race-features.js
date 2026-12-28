@@ -245,12 +245,16 @@ export function calendarStatusText(data,{lang='ko',zone='UTC'}={}){
  if(Number.isFinite(at)){const opts={timeZone:zone,month:ko?'long':'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false};const text=new Intl.DateTimeFormat(ko?'ko-KR':'en-GB',opts).format(at).replace(/\s+(\d\d:\d\d)$/,' $1');parts.push(ko?text+' 확인':'checked '+text);}
  return parts.join(' · ');
 }
-export function raceFeaturesClient(dictionary,translateText,weekBounds,sessionState,weeklyEventVisible,compactSessionName,scheduledSessionStatus,calendarStatusText){
+export function languageClient(dictionary,translateText){
  const lang=document.documentElement.lang==='en'?'en':'ko';
- const t=(ko,en)=>lang==='en'?en:ko;
  window.kongbodaTranslate=s=>lang==='en'?translateText(String(s),dictionary):s;
  const select=document.querySelector('#language');
  if(select){select.value=lang;select.addEventListener('change',()=>{document.cookie='kongboda_lang='+select.value+'; Path=/; Max-Age=31536000; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'');location.reload();});}
+}
+export function raceFeaturesClient(dictionary,translateText,weekBounds,sessionState,weeklyEventVisible,compactSessionName,scheduledSessionStatus,calendarStatusText){
+ languageClient(dictionary,translateText);
+ const lang=document.documentElement.lang==='en'?'en':'ko';
+ const t=(ko,en)=>lang==='en'?en:ko;
  // Translate only explicitly selected UI messages. API records and user content are never walked or rewritten.
  // every calendar on the page (home: this week, and the series picked at the bottom; owner 2026-11-15)
  for(const root of document.querySelectorAll('[data-race-calendar]'))(function(root){

@@ -361,6 +361,13 @@ export function lapPreview(p, lang) {
   }
   return {query,manual,title:ids.map(id=>cars[id].label).join(' vs ')+' · '+trackName(track,lang)};
 }
+// The home replay reads the first (speed) lane. The full simulator owns the other charts.
+function speedTrace(html) {
+  const lane = '<div class="ls-lane"';
+  const cut = html.indexOf(lane, html.indexOf(lane) + 1);
+  return cut < 0 ? html : html.slice(0, cut);
+}
+
 export function simulationPage(query = {}, lang = 'ko', liveEnergy = null, firstView = null, previewRival = '') {
   lang = lang === 'en' ? 'en' : 'ko';
   const t = T[lang], ids = trackOrder(lapsimTracks);
@@ -403,6 +410,10 @@ export function simulationPage(query = {}, lang = 'ko', liveEnergy = null, first
   const stored = firstView && firstView(data, carId);
   const view = stored ? storedPaint(stored, data) : computeView(K, data, {carId, compareIds: previewRival ? [previewRival,query.vs2] : [], cardOnly: !!previewRival, mode: previewRival && query.manual ? 'manual' : 'real', manual: query.manual || null, active: {}, strength: 1, evo: null, ...carStartOptions(data, carId)}, {renderMap, renderTrace, evolutionDelta, evolutionCurve, lineTrack, brakeZones, lapChannels});
   if (previewRival) return view.cmpRows;
+  if (query.home) {
+    view.traceSvg = speedTrace(view.traceSvg);
+    view.socHtml = view.brakeHtml = view.evoSvg = view.qsHtml = '';
+  }
   const options = ids.map(k => `<option value="${esc(k)}"${k === id ? ' selected' : ''}>${esc(trackLabel(k, lapsimTracks[k]))}</option>`).join('');
   // cascade: series → rules/class (the car models of that series); series without a model yet are listed as coming soon
   const seriesOf = k => cars[k].series || 'f1', curSeries = seriesOf(carId);
@@ -1599,7 +1610,8 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
       q('carLabel').textContent = data.cars[state.carId].label; q('carKind').textContent = v.kindLabel;
       if (q('driver')) { if (q('driver').innerHTML !== v.driverOpts) q('driver').innerHTML = v.driverOpts; q('driverWrap').hidden = !v.driverOpts; }
       q('evoFacts').innerHTML = v.evoFacts; q('evoChart').innerHTML = v.evoSvg; q('qsplit').innerHTML = v.qsHtml; q('tyre').innerHTML = v.tyreHtml;
-      lanesUi(); cmpTable(v.cmpRows);
+      if (!document.querySelector('.grid-duel')) lanesUi();
+      cmpTable(v.cmpRows);
       const weather = state.mode === 'manual' ? weatherKeys.map(key => state.manual[key]).join(',') : '';
       const defaults = carStartOptions(data, state.carId);
       const snapshot = {...state, active:{...state.active}, manual:{...state.manual}, probe:true};
@@ -1738,7 +1750,8 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
         let saved;
         try { saved = JSON.parse(embedded.textContent); }
         catch { /* The ordinary lookup can recover a malformed fragment. */ }
-        if (saved?.key === key && saved.v?.mapArgs) return accept(unpack(saved.v),'duel');
+        if (saved?.key === key && saved.v?.mapSvg && saved.v?.traceSvg && document.querySelector('.grid-duel'))
+          return accept(saved.v,'duel');
       }
     }
     busy(true);
@@ -2043,14 +2056,15 @@ function lapsimWorker(K, computeView, R) {
 // Package the same first comparison the browser would request with its public fragment.
 export function duelPage(track, car, rival, lang) {
   let payload;
-  const html = simulationPage({track, car}, lang, null, (page, carId) => {
+  const html = simulationPage({track, car, home:true}, lang, null, (page, carId) => {
     const text = JSON.stringify(page), data = JSON.parse(text);
     const state = {...firstViewState(data, carId), view:'compare', compareIds:[rival]};
     const key = viewBuildKey(lapsimScriptVersion(), text) + ':' + canonJson(state);
     const v = computeView(K, data, state, {renderMap, renderTrace, evolutionDelta, evolutionCurve, lineTrack, brakeZones, lapChannels, blendLine, blendOff, laps:new Map()});
-    payload = JSON.stringify({key, v}, (name, value) =>
-      name === 'renumber' && typeof value === 'function' ? {rn:value.rn,nT:value.nT} : value
-    ).replace(/</g, '\\u003c');
+    // Only the dedicated home fragment uses this projection. Never persist it as a full view.
+    const replay = {...v, traceSvg:speedTrace(v.traceSvg), socHtml:'', tel:{len:v.tel.len}};
+    delete replay.mapArgs;
+    payload = JSON.stringify({key, v:replay}).replace(/</g, '\\u003c');
     return v;
   });
   return html.replace(/<\/div>$/, () =>

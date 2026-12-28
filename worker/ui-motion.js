@@ -200,11 +200,17 @@ export function uiMotionClient() {
    requestAnimationFrame(step);
   };
   // Lap replay built from the speed trace (x = distance, y = speed) and the map path lengths.
+  // A redraw replaces the SVG. Reuse geometry only while the same paths are mounted.
+  let measured;
+  function geometry(svg) {
+   if (measured?.svg === svg) return measured;
+   const paths = [...svg.querySelectorAll('g>path')], lengths = paths.map(p => p.getTotalLength());
+   return measured = {svg, paths, lengths, total:lengths.reduce((a,b)=>a+b,0)};
+  }
   function lapModel() {
    const svg = mapBox.querySelector('svg.ls-map'), trace = traceBox?.querySelector('svg.ls-trace'), line = trace?.querySelector('.ls-line-0');
    if (!svg || !line) return null;
-   const paths = [...svg.querySelectorAll('g>path')]; if (!paths.length) return null;
-   const lengths = paths.map(p => p.getTotalLength()), total = lengths.reduce((a, b) => a + b, 0);
+   const {paths, lengths, total} = geometry(svg); if (!paths.length) return null;
    const ticks = [...trace.querySelectorAll('text.ls-axis[text-anchor="end"]')].map(n => ({ y: Number(n.getAttribute('y')), v: Number(n.textContent) })).filter(p => Number.isFinite(p.y) && Number.isFinite(p.v));
    if (ticks.length < 2) return null;
    const a = ticks[0], b = ticks[ticks.length - 1], speedAt = y => a.v + (y - a.y) * (b.v - a.v) / (b.y - a.y);
@@ -219,7 +225,7 @@ export function uiMotionClient() {
   }
   function drawOn() {
    if (reduce()) return; const svg = mapBox.querySelector('svg.ls-map'); if (!svg) return;
-   const paths = [...svg.querySelectorAll('g>path')], lengths = paths.map(p => p.getTotalLength()), total = lengths.reduce((a, b) => a + b, 0); let acc = 0; const dur = 1100;
+   const {paths, lengths, total} = geometry(svg); let acc = 0; const dur = 1100;
    paths.forEach((p, i) => { const L = lengths[i]; p.animate([{ strokeDasharray: L + ' ' + L, strokeDashoffset: L }, { strokeDasharray: L + ' ' + L, strokeDashoffset: 0 }], { duration: Math.max(16, dur * L / total), delay: dur * acc / total, easing: 'linear', fill: 'backwards' }); acc += L; });
   }
   // Replay with play/pause, stop and seek (slider or click on the speed trace).
@@ -275,12 +281,19 @@ export function uiMotionClient() {
   const redraw = () => { if (!rp.car) return; rp.model = null; render(); };
   new MutationObserver(redraw).observe(mapBox, { childList: true });
   if (traceBox) new MutationObserver(redraw).observe(traceBox, { childList: true });
-  addEventListener('keydown', e => { if (e.key === 'Escape' && rp.car) stop(); });
-  document.addEventListener('kb-sim-teardown', () => { if (rp.car) stop(); pause(); }, { once: true });
+  const escape = e => { if (e.key === 'Escape' && rp.car) stop(); };
+  addEventListener('keydown', escape);
+  document.addEventListener('kb-sim-teardown', () => {
+   removeEventListener('keydown', escape);
+   io.disconnect(); clearTimeout(autoplay); clearTimeout(chipTimer);
+   counting = false;
+   if (rp.car) stop();
+   pause();
+  }, { once: true });
   label();
   // First view: draw the line, count up the lap, then replay once.
-  let first = true;
-  const io = new IntersectionObserver(entries => { if (!first || !entries.some(x => x.isIntersecting)) return; first = false; io.disconnect(); safe(drawOn); if (!document.querySelector('.grid-duel')) safe(countUp); if (!reduce()) setTimeout(() => safe(play), 1300); }, { threshold: 0.35 });
+  let first = true, autoplay;
+  const io = new IntersectionObserver(entries => { if (!first || !entries.some(x => x.isIntersecting)) return; first = false; io.disconnect(); safe(drawOn); if (!document.querySelector('.grid-duel')) safe(countUp); if (!reduce()) autoplay = setTimeout(() => safe(play), 1300); }, { threshold: 0.35 });
   io.observe(mapBox);
  }
 
