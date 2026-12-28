@@ -484,7 +484,7 @@ ${racePanel(id, lang, query.race || null)}
  <p class="fine">${esc(t.src)}: <a href="https://openf1.org" target="_blank" rel="noopener noreferrer">OpenF1</a>, MultiViewer, <a href="https://github.com/bacinger/f1-circuits" target="_blank" rel="noopener noreferrer">f1-circuits</a>, <a href="https://github.com/f1db/f1db" target="_blank" rel="noopener noreferrer">f1db</a> (CC BY 4.0), <a href="https://github.com/TUMFTM/laptime-simulation" target="_blank" rel="noopener noreferrer">TUMFTM laptime-simulation</a> (LGPL-3.0), <a href="https://github.com/TracingInsights" target="_blank" rel="noopener noreferrer">TracingInsights</a> (wet/inter gap), <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer">Open-Meteo</a> ERA5 (CC BY 4.0; contains modified Copernicus Climate Change Service information), FIA Section C Issue 21${data.calibration.generatedAt ? ` · ${esc(t.updated)} <span data-no-translate>${esc(data.calibration.generatedAt)}</span>` : ''}</p>
 </section>
 <script type="application/json" id="lapsim-data">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>
-<script src="/assets/lapsim.js?v=${lapsimScriptVersion()}" defer></script></div>`;
+<script src="/assets/lapsim-client.js?v=${scriptHash(lapsimClientScript())}" defer></script></div>`;
 }
 
 // Race pace: expected lap times over the race and the best strategies, from the 2026 pole
@@ -1009,6 +1009,10 @@ function computeView(K, data, state, R) {
     if (R.laps.size > 6) R.laps.delete(R.laps.keys().next().value);
     return lap;
   };
+  if (R.prefill) {
+    R.prefill.forEach(lapFor);
+    return {pairs:[...R.laps]};
+  }
   const raw = lapFor(state.carId), fixd = corrected(selC, raw);
   // A separate, on-demand worker isolates one input at a time. Freeze the
   // selected racing line and deployment zones, without fitting to a lap.
@@ -1427,12 +1431,20 @@ function computeView(K, data, state, R) {
 function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, evolutionCurve, lineTrack, brakeZones, lapChannels, blendLine, blendOff, src) {
   // loaded by new Worker(): answer views, no page
   if (typeof document === 'undefined') { lapsimWorker(K, computeView, {renderMap, renderTrace, evolutionDelta, evolutionCurve, lineTrack, brakeZones, lapChannels, blendLine, blendOff}); return; }
+  if (document.currentScript?.dataset.engine) {
+    const tools = {renderMap,renderTrace,evolutionDelta,evolutionCurve,lineTrack,brakeZones,lapChannels,blendLine,blendOff};
+    document.currentScript.run = (data,state)=>computeView(K,data,state,tools);
+    return;
+  }
   const el = document.getElementById('lapsim-data'); if (!el) return;
   // track switch without a page reload (first-view job, stage 4): fetch the new page (the server draws it from the stored view), swap
   // only the simulator part, end this run (worker, document listener, page enhancements) and start the page script on the new part
   const life = typeof AbortController === 'function' ? new AbortController() : null, on = life ? {signal: life.signal} : false;
-  const go = (url, push, matchup = false) => fetch(url, {credentials: 'same-origin'}).then(r => r.ok ? r.text() : Promise.reject()).then(html => {
-    const doc = new DOMParser().parseFromString(html, 'text/html'), next = doc.querySelector('[data-ls-page]'), cur = document.querySelector('[data-ls-page]'), script = next && next.querySelector('script[src*="/assets/lapsim.js"]');
+  const go = (url, push, matchup = false) => {
+    const navigation = window.kbLapNavigation = (window.kbLapNavigation || 0)+1;
+    return fetch(url, {credentials: 'same-origin'}).then(r => r.ok ? r.text() : Promise.reject()).then(html => {
+    if (life?.signal.aborted || navigation !== window.kbLapNavigation) return;
+    const doc = new DOMParser().parseFromString(html, 'text/html'), next = doc.querySelector('[data-ls-page]'), cur = document.querySelector('[data-ls-page]'), script = next && next.querySelector('script[src*="/assets/lapsim-client.js"]');
     if (!next || !cur || !script) throw 0;
     document.dispatchEvent(new CustomEvent('kb-sim-teardown')); if (life) life.abort(); if (W) W.terminate();
     const y = scrollY; script.remove(); cur.replaceWith(document.importNode(next, true)); if (!matchup) document.title = doc.title || document.title; if (push) history.pushState({kbLapsim: 1}, '', url); window.kbResult=null; window.gridFrame=window.gridReset=null; scrollTo(0, y);
@@ -1442,15 +1454,28 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
       s.onerror = () => reject(new Error('Simulator script unavailable'));
       document.querySelector('[data-ls-page]').append(s);
     });
-  }).catch(error => { if (matchup) throw error; location.href = url; });
+  }).catch(error => { if (navigation !== window.kbLapNavigation) return; if (matchup) throw error; location.href = url; });
+  };
   if (document.querySelector('.grid-duel')) window.kbHomeRace = url => go(url, false, true);
   window.kbLapsimGo = form => {
     const p=new URLSearchParams(new FormData(form)); p.set('car',state.carId);p.set('evo','0');
     for(const key of ['vs','vs2','weather'])if(new URLSearchParams(location.search).has(key))p.set(key,new URLSearchParams(location.search).get(key));
     go(form.action.split('?')[0]+'?'+p+location.hash,true);
   };
-  if (!window.kbLapsimPop) { window.kbLapsimPop = 1; addEventListener('popstate', () => { if (location.pathname === '/simulation' && window.kbLapsimGo) go(location.href, false); }); }
-  const R = {renderMap, renderTrace, evolutionDelta, evolutionCurve, lineTrack, brakeZones, lapChannels, blendLine, blendOff};
+  addEventListener('popstate', () => { if (location.pathname === '/simulation') go(location.href, false); },on);
+  let engine;
+  function fallback(snapshot) {
+    if (computeView) return Promise.resolve(computeView(K,data,snapshot,{renderMap,renderTrace,evolutionDelta,evolutionCurve,lineTrack,brakeZones,lapChannels,blendLine,blendOff}));
+    engine ||= new Promise((resolve,reject)=>{
+      const script = document.createElement('script');
+      script.dataset.engine = '1';
+      script.src = src;
+      script.onload = () => { resolve(script.run); script.remove(); };
+      script.onerror = () => { engine = null; script.remove(); reject(new Error('Lap engine unavailable')); };
+      document.head.append(script);
+    });
+    return engine.then(run=>life?.signal.aborted ? null : run(data,snapshot));
+  }
   document.querySelectorAll('[data-line-mode]').forEach(b => b.addEventListener('click', () => {
     state.lineMode = b.dataset.lineMode; document.querySelectorAll('[data-line-mode]').forEach(o => o.classList.toggle('active', o === b));
     update();
@@ -1492,7 +1517,7 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
     const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; };
     box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
   }
-  const data = JSON.parse(el.textContent);
+  const data = expandCircuit(JSON.parse(el.textContent));
   const q = s => document.querySelector('[data-ls="' + s + '"]'), evoKeys = Object.values(data.evoOf);
   // zone animation (owner 2026-11-16): a zone grows or shrinks along the line (400 ms) and OT marks fade and scale (250 ms) when SM / DRS /
   // OT options change; native WAAPI; instant for prefers-reduced-motion
@@ -1519,6 +1544,20 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
       host.appendChild(c); c.animate([from, to], {duration: path ? 400 : 250, easing: ease, fill: 'forwards'}).onfinish = () => c.remove(); } };
   const yearKey = data.conds['2026'] ? '2026' : Object.keys(data.conds)[0];
   const state = {carId: data.carId, compareId: '', mode: 'real', manual: Object.assign({pressureHpa: 1013, airTempC: 25, humidityPct: 50, trackTempC: 35, windSpeed: 0, windFromDeg: 0}, data.conds[yearKey] || {}), active: {}, strength: 1, sm: 'normal', ot: true, drs: true, evo: {type: 'qualifying', tyre: '', useCurve: true, over: {}}};
+  const saved = history.state?.lapSettings;
+  if (saved?.track === data.id && saved.carId === state.carId) {
+    for (const k of ['sm','ot','drs','strength','lineMode','mapRot']) if (saved[k] !== undefined) state[k] = saved[k];
+    Object.assign(state,{optCar:state.carId,evo:saved.evo,active:saved.active});
+    for (const k of ['sm','ot','drs']) if(q(k)) q(k).value = k==='sm'?state[k]:Number(state[k]);
+    for (const input of document.querySelectorAll('[data-change]')) input.checked = !!state.active[input.dataset.change];
+    if(q('strength')) { q('strength').value=state.strength; q('strengthOut').textContent='×'+state.strength; }
+    for (const input of document.querySelectorAll('[data-evo]')) {
+      const k=input.dataset.evo;
+      if (k==='useCurve') input.checked=state.evo.useCurve;
+      else if (state.evo[k]!=null) input.value=state.evo[k];
+    }
+    if (state.lineMode) document.querySelectorAll('[data-line-mode]').forEach(b=>b.classList.toggle('active',b.dataset.lineMode===state.lineMode));
+  }
   const sliders = document.querySelectorAll('[data-cond]');
   const weatherKeys = ['airTempC','trackTempC','humidityPct','pressureHpa','windSpeed','windFromDeg'];
   const weather = new URLSearchParams(location.search).get('weather')?.split(',');
@@ -1549,9 +1588,13 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
       }
       if (state.optCar !== state.carId) { state.optCar = state.carId; Object.assign(state, carStartOptions(data, state.carId));
         if (q('sm')) { q('sm').value = state.sm; q('ot').value = state.ot ? '1' : '0'; q('drs').value = state.drs ? '1' : '0'; } }
+      if (location.pathname==='/simulation') {
+        const {carId,sm,ot,drs,strength,lineMode,mapRot,evo,active} = state;
+        try { history.replaceState({...history.state,lapSettings:{track:data.id,carId,sm,ot,drs,strength,lineMode,mapRot,evo,active}},''); } catch {}
+      }
       viewOf(state, v => { lastTel = v.tel; lastView = v; loadTel(v.telNeed);
       q('lap').textContent = v.lap; q('pole').innerHTML = v.poleHtml; q('facts').innerHTML = v.factsHtml; q('air').innerHTML = v.airHtml;
-      { const prev = zoneState(); q('map').innerHTML = v.mapSvg; animZones(prev); } apply(); needle(v.compassDeg); q('trace').innerHTML = v.traceSvg; q('soc').innerHTML = v.socHtml; q('brakes').innerHTML = v.brakeHtml; q('key').innerHTML = v.keyHtml; q('wind').innerHTML = v.windHtml;
+      { const prev = zoneState(); q('map').innerHTML = v.mapSvg; animZones(prev); } apply(); needle(v.compassDeg); queueTrace(v.traceSvg); q('soc').innerHTML = v.socHtml; q('brakes').innerHTML = v.brakeHtml; q('key').innerHTML = v.keyHtml; q('wind').innerHTML = v.windHtml;
       { const c = data.cars[state.carId], f1 = !c.series && c.year; if (q('smWrap')) { q('smWrap').hidden = !(f1 && c.year >= 2026); q('otWrap').hidden = !(f1 && c.year >= 2026); q('drsWrap').hidden = !(f1 && c.year < 2026); } }
       q('carLabel').textContent = data.cars[state.carId].label; q('carKind').textContent = v.kindLabel;
       if (q('driver')) { if (q('driver').innerHTML !== v.driverOpts) q('driver').innerHTML = v.driverOpts; q('driverWrap').hidden = !v.driverOpts; }
@@ -1578,10 +1621,15 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
       }); });
   };
   // the lap work runs in a worker (same script); only the newest request is drawn. Without a worker, or if it fails, it runs here as before
-  let W = null, wid = 0;
+  let W = null, wid = 0, helper, helperTimer;
+  const stopHelper = () => {
+    clearTimeout(helperTimer);
+    helper?.terminate();
+    helper = null;
+  };
   function probe(snapshot) {
     return new Promise((resolve,reject)=>{
-      if (!src || typeof Worker!=='function') { resolve(computeView(K,data,snapshot,R)); return; }
+      if (!src || typeof Worker!=='function') { resolve(fallback(snapshot)); return; }
       const worker = new Worker(src);
       const stop = () => { worker.terminate(); clearTimeout(timer); life?.signal.removeEventListener('abort',cancel); };
       const cancel = () => { stop(); reject(new Error('Probe cancelled')); };
@@ -1604,7 +1652,7 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
   // are exactly this page's; a missing, different or slow (1 s: the worker needs 1.4-2.9 s for a first view, and a cold
   // connection to GitHub Pages took 470 ms live, warm 90 ms) one falls back to the worker
   const VIEWS = 'https://misterkinn.github.io/f1-data-analyst/views/';
-  let BUILD = null; try { BUILD = src ? viewBuildKey(new URL(src).searchParams.get('v'), el.textContent) : null; } catch (e) { BUILD = null; }
+  let BUILD = null; try { BUILD = src ? viewBuildKey(new URL(src).searchParams.get('v'), JSON.stringify(data)) : null; } catch (e) { BUILD = null; }
   const unpack = v => { const o = v.mapArgs && v.mapArgs[2], f = o && o.renumber; if (f && typeof f !== 'function') { const {rn, nT} = f; o.renumber = Object.assign(k => ((k - rn) % nT + nT) % nT + 1, {rn, nT}); } return v; };
   // Store only public simulator settings and their result, never forecast or driver data.
   // A blocked database must never hold up a new calculation.
@@ -1658,6 +1706,7 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
       settled = true;
       clearTimeout(timer);
       stopFetch?.();
+      stopHelper();
       if (running && W) {
         W.terminate();
         W = null;
@@ -1691,9 +1740,10 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
     const calculate = () => {
       if (started || !current()) return;
       started = true;
+      const cold = !workerTried;
       ensureWorker();
       running = true;
-      live(snapshot,v=>{running=false; accept(v,'local');},id,current);
+      live(snapshot,v=>{running=false; accept(v,'local');},id,current,cold);
     };
     // Custom runs are never published. Don't wait for a guaranteed miss.
     if (!BUILD || st.mode !== 'real' || st.driver || st.fc || st.drvTel ||
@@ -1702,19 +1752,27 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
       timer = setTimeout(calculate,persist ? 32 : 0);
       return;
     }
-    timer = setTimeout(calculate, initial ? 140 : 80);
+    // Allow a cold published view to arrive before downloading the engine.
+    timer = setTimeout(calculate, initial ? 550 : 80);
     stopFetch = stored(snapshot,v=>v ? accept(v,'published') : calculate());
   };
-  const live = (st, done, id, current) => {
-    if (!W) { busy(false); done(computeView(K, data, st, R)); return; }
+  const live = (st, done, id, current, cold) => {
+    const local = () => fallback(st).then(done).catch(()=>{
+      if (!current()) return;
+      cancelView(); inflight = null; busy(false);
+      q('lap').textContent = data.lang==='en' ? 'Calculation unavailable' : '계산을 완료하지 못했습니다';
+    });
+    if (!W) return local();
     const failed = () => {
       if (!current()) return;
+      stopHelper();
       W.terminate(); W = null;
-      done(computeView(K, data, st, R));
+      local();
     };
     W.onmessage = e => {
       if (!current() || e.data.id !== id) return;
       if (e.data.err) return failed();
+      if (e.data.warmed) return;
       if (e.data.rows) {
         q('lap').textContent = fmtL(e.data.rows[0].lap);
         cmpTable(e.data.rows);
@@ -1728,7 +1786,26 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
       done(unpack(e.data.v));
     };
     W.onerror = failed;
-    W.postMessage({id, state: st});
+    // Only split a cold three-car comparison. Reuse the warmed worker for rematches.
+    if (cold && st.compareIds?.length===2 && navigator.hardwareConcurrency>=6 &&
+        !navigator.connection?.saveData && (navigator.deviceMemory ?? 8)>=4) {
+      const finish = pairs => {
+        if (!helper || !current()) return;
+        stopHelper();
+        W.postMessage({id,state:st,pairs});
+      };
+      try {
+        helper = new Worker(src);
+        helper.onerror = () => finish();
+        helper.onmessage = e => finish(e.data.v?.pairs);
+        helperTimer = setTimeout(()=>finish(),2500);
+        helper.postMessage({data});
+        helper.postMessage({id,state:st,prefill:st.compareIds});
+        W.postMessage({id,state:st,prefill:[st.carId],keep:true});
+        return;
+      } catch { stopHelper(); }
+    }
+    W.postMessage({id,state:st});
   };
   if (q('driver')) q('driver').addEventListener('change', e => { state.driver = e.target.value; state.drvTel = null; update(); });
   // measured telemetry of a picked driver's qualifying lap (owner 2026-11-22: measured data is always shown), loaded once per lap file
@@ -1761,6 +1838,20 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
   let order = []; try { order = JSON.parse(localStorage.getItem('kb-ls-order') || '[]') || []; } catch (e) { order = []; }
   const ordered = keys => keys.slice().sort((a, b) => { const ia = order.indexOf(a), ib = order.indexOf(b); return (ia < 0 ? 99 + keys.indexOf(a) : ia) - (ib < 0 ? 99 + keys.indexOf(b) : ib); });
   const saveOrder = () => { const box = q('chans'); order = [...box.querySelectorAll('.ls-chan input')].map(i => i.value); try { localStorage.setItem('kb-ls-order', JSON.stringify(order)); } catch (e) {} showLanes(); };
+  // The overview reads the first speed lane for its slowest-corner summary.
+  let pendingTrace;
+  function queueTrace(html) {
+    const trace=q('trace');
+    const cut=html.indexOf('<div class="ls-lane"',html.indexOf('<div class="ls-lane"')+1);
+    pendingTrace = cut>0 && trace.closest('.ls-tel')?.hidden ? html : null;
+    trace.innerHTML = pendingTrace ? html.slice(0,cut) : html;
+  }
+  function revealTrace() {
+    if (!pendingTrace) return;
+    q('trace').innerHTML = pendingTrace;
+    pendingTrace = null;
+    showLanes();
+  }
   const lanesUi = () => {
     const box = q('chans'); if (!box || !lastTel) return;
     const keys = ordered(lastTel.lanes.map(L => L.key)), names = Object.fromEntries(lastTel.lanes.map(L => [L.key, L.name]));
@@ -1811,6 +1902,7 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
   const inlineSvg = src => { const c = src.cloneNode(true), a = [src, ...src.querySelectorAll('*')], b = [c, ...c.querySelectorAll('*')];
     a.forEach((el, i) => { const cs = getComputedStyle(el), st = PROPS.map(k => k + ':' + cs.getPropertyValue(k)).join(';'); b[i].setAttribute('style', st); b[i].removeAttribute('class'); }); return c; };
   if (q('telPng')) q('telPng').addEventListener('click', () => {
+    revealTrace();
     const tr = q('trace'), lanes = [...tr.querySelectorAll('[data-lane]')].filter(d => !d.hidden); if (!lanes.length) return;
     const root = getComputedStyle(document.documentElement), bg = root.getPropertyValue('--bg').trim() || '#fff', fg = root.getPropertyValue('--text').trim() || '#000', font = getComputedStyle(tr).fontFamily;
     const W = 1000, head = 34; let y = 44, body = '';
@@ -1840,6 +1932,7 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
   // compare tab (the tab bar is drawn by simulator-ui.js and sends kb-sim-view): up to two more cars
   const cmpSel = () => state.view === 'compare' ? [q('compare').value, q('compare2') ? q('compare2').value : ''].filter(Boolean) : [];
   document.addEventListener('kb-sim-view', e => {
+    if (!q('trace').closest('.ls-tel')?.hidden) revealTrace();
     state.view = e.detail === 'compare' ? 'compare' : 'lap';
     if (state.view === 'compare' && (!q('compare').value||q('compare').value===state.carId)) { const opts = [...q('compare').options].filter(o => o.value && o.value !== state.carId), same = opts.find(o => (data.cars[o.value].series || 'f1') === (data.cars[state.carId].series || 'f1')); const pick = same || opts[0]; if (pick) q('compare').value = pick.value; }
     state.compareIds = cmpSel(); update();
@@ -1920,18 +2013,71 @@ function lapsimWorker(K, computeView, R) {
   let data = null;
   self.onmessage = e => { const m = e.data; if (m.data) { data = m.data; R.laps = new Map(); R.lastLine = null; return; }
     R.progress = rows => self.postMessage({id:m.id,rows});
+    R.prefill = m.prefill;
+    if (m.pairs) for (const [key,lap] of m.pairs) R.laps.set(key,lap);
     try { const v = computeView(K, data, m.state, R), o = v.mapArgs && v.mapArgs[2], f = o && o.renumber; // functions cannot be posted: send the renumber's numbers
       if (f) v.mapArgs[2] = Object.assign({}, o, {renumber: {rn: f.rn, nT: f.nT}});
-      self.postMessage({id: m.id, v}); } catch (err) { self.postMessage({id: m.id, err: String(err && err.message || err)}); } };
+      if (m.keep) return self.postMessage({id:m.id,warmed:true});
+      // Transfer independent telemetry buffers. Keep gaps, cached car arrays and
+      // the JSON publishing protocol untouched.
+      const buffers=[];
+      if (typeof WorkerGlobalScope!=='undefined' && v.tel) {
+        for (const lane of v.tel.lanes) for (const series of lane.ser) {
+          if (series.v.length<128 || !series.v.every(Number.isFinite)) continue;
+          series.v = Float64Array.from(series.v);
+          buffers.push(series.v.buffer);
+        }
+      }
+      self.postMessage({id: m.id, v},buffers); } catch (err) { self.postMessage({id: m.id, err: String(err && err.message || err)}); } };
+}
+// Lossless integer deltas for the HTTP payload only. The worker and the
+// published-view key both use the original point arrays.
+export function compactCircuit(html) {
+  return html.replace(/(id="lapsim-data">)([^<]+)/, (_,prefix,text)=>{
+    const data=JSON.parse(text);
+    if (!data.line) return prefix+text;
+    for (const key of ['left','right','mid','nrm']) {
+      const points=data.line[key], scale=key==='nrm'?10000:10;
+      if (!Array.isArray(points) || !points.length) continue;
+      const values=[], prev=[0,0];
+      if (!points.every(p=>Array.isArray(p) && p.length===2 && p.every((v,i)=>{
+        const n=Math.round(v*scale);
+        if (!Number.isSafeInteger(n) || n/scale!==v || !Number.isSafeInteger(n-prev[i])) return false;
+        values.push(n-prev[i]); prev[i]=n; return true;
+      }))) continue;
+      data.line[key]={scale,values};
+    }
+    return prefix+JSON.stringify(data).replace(/</g,'\\u003c');
+  });
+}
+export function expandCircuit(data) {
+  for(const key of ['left','right','mid','nrm']) {
+    const packed=data.line?.[key];
+    if(!packed?.scale) continue;
+    const {scale,values}=packed, points=[];
+    for(let j=0,x=0,y=0;j<values.length;j+=2) points.push([(x+=values[j])/scale,(y+=values[j+1])/scale]);
+    data.line[key]=points;
+  }
+  return data;
+}
+let clientText;
+export function lapsimClientScript() {
+  if (!clientText) {
+    const helpers = {renderMap,expandCircuit,telGaps,popularPair,viewHash,canonJson,viewBuildKey,carStartOptions};
+    const defs = Object.entries(helpers).map(([key,f])=>'const '+key+'='+f.toString()+';').join('');
+    clientText = '(()=>{'+defs+'('+lapsimClient.toString()+')(null,null,renderMap,null,null,null,null,null,null,null,null,new URL("/assets/lapsim.js?v='+lapsimScriptVersion()+'",location.href).href);})();';
+  }
+  return clientText;
 }
 let scriptText = null;
 export function lapsimScript() {
   // powertrain() lives outside lapsimKernel() and simulateLap calls it: it must be in the browser script too
-  if (!scriptText) scriptText = '(()=>{const powertrain=' + powertrain.toString() + ';const K=(' + lapsimKernel.toString() + ')();const lapChannels=' + lapChannels.toString() + ';const blendLine=' + blendLine.toString() + ';const blendOff=' + blendOff.toString() + ';const renderMap=' + renderMap.toString() + ';const renderTrace=' + renderTrace.toString() + ';const evolutionDelta=' + evolutionDelta.toString() + ';const evolutionCurve=' + evolutionCurve.toString() + ';const lineTrack=' + lineTrack.toString() + ';const brakeZones=' + brakeZones.toString() + ';const telGaps=' + telGaps.toString() + ';const computeView=' + computeView.toString() + ';const lapsimWorker=' + lapsimWorker.toString() + ';const popularPair=' + popularPair.toString() + ';const viewHash=' + viewHash.toString() + ';const canonJson=' + canonJson.toString() + ';const viewBuildKey=' + viewBuildKey.toString() + ';const carStartOptions=' + carStartOptions.toString() + ';(' + lapsimClient.toString() + ')(K,computeView,renderMap,renderTrace,evolutionDelta,evolutionCurve,lineTrack,brakeZones,lapChannels,blendLine,blendOff,typeof document!==\'undefined\'&&document.currentScript&&document.currentScript.src);})();';
+  if (!scriptText) scriptText = '(()=>{const powertrain=' + powertrain.toString() + ';const expandCircuit=' + expandCircuit.toString() + ';const K=(' + lapsimKernel.toString() + ')();const lapChannels=' + lapChannels.toString() + ';const blendLine=' + blendLine.toString() + ';const blendOff=' + blendOff.toString() + ';const renderMap=' + renderMap.toString() + ';const renderTrace=' + renderTrace.toString() + ';const evolutionDelta=' + evolutionDelta.toString() + ';const evolutionCurve=' + evolutionCurve.toString() + ';const lineTrack=' + lineTrack.toString() + ';const brakeZones=' + brakeZones.toString() + ';const telGaps=' + telGaps.toString() + ';const computeView=' + computeView.toString() + ';const lapsimWorker=' + lapsimWorker.toString() + ';const popularPair=' + popularPair.toString() + ';const viewHash=' + viewHash.toString() + ';const canonJson=' + canonJson.toString() + ';const viewBuildKey=' + viewBuildKey.toString() + ';const carStartOptions=' + carStartOptions.toString() + ';(' + lapsimClient.toString() + ')(K,computeView,renderMap,renderTrace,evolutionDelta,evolutionCurve,lineTrack,brakeZones,lapChannels,blendLine,blendOff,typeof document!==\'undefined\'&&document.currentScript&&document.currentScript.src);})();';
   return scriptText;
 }
-export function lapsimScriptVersion() {
-  const text = lapsimScript(); let h = 2166136261;
+export function lapsimScriptVersion() { return scriptHash(lapsimScript()); }
+function scriptHash(text) {
+  let h = 2166136261;
   for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0).toString(36);
 }

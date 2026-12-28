@@ -3,6 +3,12 @@ import {test} from 'node:test';
 import worker from '../worker/index.js';
 import {championships} from '../worker/website.js';
 const get=(path,method='GET')=>worker.fetch(new Request('https://test'+path,{method}),{});
+test('only translated pages load the translation client',async()=>{
+ const korean=await (await get('/')).text();
+ const english=await (await worker.fetch(new Request('https://test/',{headers:{cookie:'kongboda_lang=en'}}),{})).text();
+ assert.ok(!korean.includes('/assets/i18n.js'));
+ assert.ok(english.includes('/assets/i18n.js'));
+});
 test('lap analysis loads separately from the shared page script',async()=>{
  const shell=await (await get('/assets/ui-motion.js')).text();
  assert.doesNotMatch(shell,/function lapReview\(/);

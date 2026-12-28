@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { sectorTrace } from "../worker/lap-review.js";
-import { lapsimScript, simulationPage } from "../worker/simulation.js";
+import { compactCircuit, expandCircuit, lapsimClientScript, lapsimScript, simulationPage } from "../worker/simulation.js";
+import { gzipSync } from "node:zlib";
 import { firstViewState } from "../worker/lapsim/view-keys.js";
 import { websiteRoute } from "../worker/website.js";
 import { lapsimF1Poles } from "../worker/lapsim/f1-poles-data.js";
@@ -32,6 +33,49 @@ const data = JSON.parse(
 );
 const view = (car, extra = {}) =>
   computeView(K, data, { ...firstViewState(data, car), ...extra }, R);
+
+test("first load stays light and circuit coordinates round-trip exactly", () => {
+  const client = lapsimClientScript();
+  assert.ok(Buffer.byteLength(client) < 80000);
+  assert.doesNotMatch(client, /function computeView/);
+  new Function(client);
+  const raw = simulationPage({ track: "monza", car: "2025" }, "en");
+  const packed = compactCircuit(raw);
+  assert.ok(gzipSync(packed).length < gzipSync(raw).length * 0.96);
+  const read = html => JSON.parse(html.split('id="lapsim-data">')[1].split("<")[0]);
+  assert.deepEqual(expandCircuit(read(packed)), data);
+  const precise = {line:{left:[[0.123456,1]]}};
+  assert.deepEqual(read(compactCircuit('id="lapsim-data">'+JSON.stringify(precise))), precise);
+});
+
+test("split three-car workers preserve ranking, chart and transferred samples", () => {
+  const state = {...firstViewState(data,"2025"),compareIds:["2026","2028"],view:"compare"};
+  function worker() {
+    let result;
+    const target = {postMessage(m, transfer = []) {
+      assert.ifError(m.err);
+      result = structuredClone(m,{transfer});
+    }};
+    new Function("self","WorkerGlobalScope",js)(target,class {});
+    target.onmessage({data:{data}});
+    return extra => {
+      target.onmessage({data:{id:1,state,...extra}});
+      return result;
+    };
+  }
+  const main = worker();
+  assert.ok(main({prefill:[state.carId],keep:true}).warmed);
+  const {pairs} = worker()({prefill:state.compareIds}).v;
+  assert.equal(pairs.length,2);
+  const actual = main({pairs}).v;
+  const expected = view("2025",state);
+  assert.deepEqual(actual.cmpRows,expected.cmpRows);
+  assert.equal(actual.traceSvg,expected.traceSvg);
+  const speed = v => v.tel.lanes[0].ser[0].v;
+  assert.ok(speed(actual) instanceof Float64Array);
+  assert.deepEqual([...speed(actual)],speed(expected));
+  assert.deepEqual(main({}).v.tel,actual.tel);
+});
 
 test("rematches skip unchanged lap and line simulations, bound memory and preserve results", () => {
   let calls = 0;
