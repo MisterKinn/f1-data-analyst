@@ -1,6 +1,9 @@
 import {setupTranslations} from './briefing-guide.js';
 // Explicit translations shared by server markup and dynamic browser updates.
 export const translations = {
+ "나만의 레이싱카":"Build your car",
+ "가상 챔피언십":"Virtual championship",
+ "격차와 추월 다시 보기":"Replay gaps and passes",
  "예선 리플레이":"Qualifying replay",
  "대결 링크 복사":"Copy race link",
  "다른 서킷에서 재대결":"Rematch on another circuit",

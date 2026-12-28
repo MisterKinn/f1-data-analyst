@@ -1,9 +1,18 @@
+import { gapTrace } from "./gp-trace.js";
 import { lapsimKernel } from "./lapsim/kernel.js";
 import { lapsimAllTracks as tracks } from "./lapsim/tracks.js";
 import { carsFor } from "./lapsim/scenario.js";
 import { archive } from "./gp-replay-data.js";
 import { trackOrder, trackLabel, trackWarn } from "./simulator-controls.js";
 
+import {
+  designOf,
+  prototypeCar,
+  upgrades,
+  workshop,
+  seriesPanel,
+  roundIds,
+} from "./gp-series.js";
 const roster = [
   ["base2019", "F1 2019 · TUM", "#fece65"],
   ["2025", "F1 2025", "#4ee1bd"],
@@ -55,7 +64,10 @@ export function grandPrix(params) {
       ? eras
       : mixed;
   const lineup = roster.filter(([id]) => ids.includes(id));
-  if (lineup.length < 2 || lineup.length !== ids.length) return null;
+  const design = ids.includes("custom") ? designOf(params) : null;
+  if (design) lineup.push(["custom", "KR-01", "#ffdc40"]);
+  if (lineup.length < 2 || lineup.length > 6 || lineup.length !== ids.length)
+    return null;
   const k = lapsimKernel(),
     data = tracks[track],
     road = k.trackFromData(data),
@@ -70,7 +82,13 @@ export function grandPrix(params) {
   });
   const rows = lineup
     .map(([id, label, color]) => {
-      const result = k.simulateLap(road, cars[id].car, env);
+      const result = k.simulateLap(
+        road,
+        id === "custom"
+          ? prototypeCar(cars.base2019.car, design)
+          : cars[id].car,
+        env,
+      );
       const lap = Math.round(result.lapTime * 1000);
       if (!Number.isFinite(lap) || lap <= 0)
         throw new Error("Invalid lap for " + id);
@@ -80,7 +98,17 @@ export function grandPrix(params) {
     })
     .sort((a, b) => a.total - b.total);
   const { x, y } = data.map;
-  return { track, weather, airTempC, trackTempC, count, rows, x, y };
+  return {
+    ...(design ? { design } : {}),
+    track,
+    weather,
+    airTempC,
+    trackTempC,
+    count,
+    rows,
+    x,
+    y,
+  };
 }
 
 export function splitGap({ track, rows }) {
@@ -101,6 +129,7 @@ export function raceQuery(race, track = race.track, from) {
     for (const row of race.rows) query.append("entry", row.id);
     query.set("weather", race.weather);
     query.set("laps", race.count);
+    race.design?.forEach((v, i) => query.set(upgrades[i], v));
   }
   if (from) query.set("from", from);
   return query;
@@ -120,7 +149,7 @@ export function grandPrixPage(params, lang, race = grandPrix(params)) {
     t = (ko, eng) => (en ? eng : ko);
   const challenge = params.get("challenge") === "1";
   if (!race)
-    return `<section data-no-translate><h1>${t("서로 다른 차를 2대 이상 골라 주세요.", "Choose at least two different cars.")}</h1><a href="/grand-prix">${t("다시 선택하기", "Choose again")} ↗</a></section>`;
+    return `<section data-no-translate><h1>${params.getAll("entry").includes("custom") && !designOf(params) ? t("각 항목을 0~4점, 합계 6점 이내로 설정해 주세요.", "Use 0–4 points per upgrade and 6 in total at most.") : t("서로 다른 차를 2~6대 골라 주세요.", "Choose two to six different cars.")}</h1><a href="/grand-prix">${t("다시 선택하기", "Choose again")} ↗</a></section>`;
   const {
     track,
     count,
@@ -135,6 +164,15 @@ export function grandPrixPage(params, lang, race = grandPrix(params)) {
   const available = replay
     ? circuits.filter((id) => Object.hasOwn(archive, id))
     : circuits;
+  const start = params.get("season");
+  const season =
+    !challenge &&
+    !replay &&
+    circuits.includes(start) &&
+    roundIds(start).includes(track);
+  const cup = season
+    ? seriesPanel(race, start, grandPrix, raceQuery, label, t)
+    : "";
   const from = challenge ? null : params.get("from");
   const previous =
     from !== track && available.includes(from)
@@ -181,6 +219,12 @@ export function grandPrixPage(params, lang, race = grandPrix(params)) {
           `<div style="--car:${r.color}"><b>P${rank(rows, r)}</b>${r.label}</div>`,
       )
       .join("")}</div>
+    <details id="review"><summary>${t("격차와 추월 다시 보기", "Replay gaps and passes")}</summary>
+    <div class="gp-actions">${["a", "b"].map((key, i) => `<select id="car-${key}" aria-label="${t("비교할 차", "Car")} ${i + 1}">${rows.map((r, j) => `<option value="${j}" ${i === j ? "selected" : ""}>${r.label}</option>`).join("")}</select>`).join("")}</div>
+    <small id="scale"></small>
+    <svg viewBox="0 0 500 100" preserveAspectRatio="none" aria-label="${t("주행 거리별 시간 차이", "Time gap by distance")}"><path d="M0 50H500" stroke="#82979f" stroke-dasharray="4 4"/><polyline fill="none" stroke="#55e3c4" stroke-width="2"/><g/></svg>
+    <small>${t("같은 지점을 지난 시간 차이입니다. 0.02초 이상 앞선 차가 바뀐 시점을 눌러 0.5배속으로 보세요.", "Gap at equal distance. Select a change of lead confirmed by 0.02 s to replay at half speed.")}</small>
+    <div id="passes" class="gp-actions"></div></details>
     <h2>${t("승부를 가른 구간", "Where the gap opened")}</h2>
     <p>${gap ? t(`${first.label} 우승 · ${second.label}보다 한 랩에 ${seconds(gap)} 빨랐습니다.`, `${first.label} beat ${second.label} by ${seconds(gap)} per lap.`) : t("두 차가 같은 기록으로 마쳤습니다.", "The top two tied.")} ${explanation}</p>
     ${replay ? t("<small>속도 자료로 추정한 구간별 차이입니다. 드라이버와 주행 조건은 시즌마다 다릅니다.</small>", "<small>Segment gaps are estimated from speed. Drivers and conditions vary by season.</small>") : ""}
@@ -208,7 +252,9 @@ export function grandPrixPage(params, lang, race = grandPrix(params)) {
     name,
     en,
     invite: String(challengeQuery(race)),
-    query: String(raceQuery(race, track, previous?.track)),
+    query:
+      String(raceQuery(race, track, previous?.track)) +
+      (season ? "&season=" + start : ""),
     rematch: String(raceQuery(race, track, track)),
   }).replaceAll("<", "\\u003c");
   return `<section id="gp" data-no-translate>
@@ -225,6 +271,7 @@ export function grandPrixPage(params, lang, race = grandPrix(params)) {
      : `
  <fieldset><legend>${t("출전 차 · 2~6대", "Grid · 2–6 cars")}</legend>
  ${roster.map(([id, title, color]) => `<label><input type="checkbox" name="entry" value="${id}" style="accent-color:${color}" ${rows.some((r) => r.id === id) ? "checked" : ""}>${title}</label>`).join("")}</fieldset>
+ ${workshop(race.design, t)}
  <small>${t("2019는 뮌헨공대 기준 모델, 2027*은 예측 사양입니다.", "2019 uses the TUM reference car. 2027* is a projection.")}</small>
  `
  }
@@ -266,7 +313,7 @@ export function grandPrixPage(params, lang, race = grandPrix(params)) {
  </div>
  <div class="gp-controls">
  <button id="play" type="button">▶ ${t("출발", "Start")}</button>
- <select id="speed" aria-label="${t("재생 속도", "Playback speed")}">${[1, 5, 10, 25, 50].map((v) => option(v, v + "×", 10)).join("")}</select>
+ <select id="speed" aria-label="${t("재생 속도", "Playback speed")}">${[0.25, 0.5, 1, 5, 10, 25, 50].map((v) => option(v, v + "×", 10)).join("")}</select>
  <output></output>
  <input type="range" aria-label="${t("경과 시간", "Elapsed time")}" min="0" max="${rows.at(-1).total}" step="1" value="0">
  </div>
@@ -275,6 +322,7 @@ export function grandPrixPage(params, lang, race = grandPrix(params)) {
  <div class="gp-actions"><button id="finish">${t("최종 결과", "Finish")}</button><button id="invite">${t("친구에게 도전장 보내기", "Challenge a friend")}</button><button id="copy">${t("대결 링크 복사", "Copy race link")}</button><button id="save">${t("결과 PNG 저장", "Save result PNG")}</button></div>
  <small aria-live="polite" id="feedback"></small><input hidden readonly id="manual" aria-label="URL">
  ${analysis}
+ ${replay ? "" : cup || `<a id="season" href="/grand-prix?${String(raceQuery(race)).replaceAll("&", "&amp;")}&amp;season=${track}#cup">${t("이 조건으로 3라운드 챔피언십 보기", "Run a three-round championship")} →</a>`}
  <label class="gp-rematch">${t("다른 서킷에서 재대결", "Rematch on another circuit")}<select id="next">${available
    .filter((id) => id !== track)
    .map((id) =>
@@ -289,11 +337,11 @@ export function grandPrixPage(params, lang, race = grandPrix(params)) {
      : `
  <p>${t("고스트 레이스 · 건조 노면, 무풍. LapSim의 동일 조건 단일 랩을 반복해 완주 시간을 계산합니다. 정지 출발, 차량 간 간섭, 연료·타이어 변화와 피트스톱은 반영하지 않습니다. 실제 경기 기록이나 공식 순위가 아닙니다.", "Ghost race · dry and still. Finish time repeats one LapSim flying lap under fixed conditions. Standing starts, traffic, fuel changes, tyre wear and pit stops are excluded. These are model results, not official times.")}</p>
  ${trackWarn(track, tracks[track]) ? `<p>⚠️ ${t("이 서킷은 예측 오차가 클 수 있습니다.", "Predictions may be less reliable at this circuit.")}</p>` : ""}
- <a id="top-two" href="/simulation?track=${track}&amp;car=${rows[0].id}&amp;vs=${rows[1].id}#compare">${t("1위와 2위 차를 LapSim에서 자세히 비교하기", "Compare the top two in LapSim")} ↗</a>
+ ${[first, second].some((r) => r.id === "custom") ? "" : `<a id="top-two" href="/simulation?track=${track}&amp;car=${rows[0].id}&amp;vs=${rows[1].id}#compare">${t("1위와 2위 차를 LapSim에서 자세히 비교하기", "Compare the top two in LapSim")} ↗</a>`}
  <small>${t("LapSim에서는 세션별 날씨와 기록 보정이 적용돼 결과가 달라질 수 있습니다.", "LapSim can differ due to session weather and recorded-lap corrections.")}</small>
  `
  }
- <script type="application/json" id="gp-data">${data}</script><script>(${raceClient.toString()})();</script></section>`;
+ <script type="application/json" id="gp-data">${data}</script><script>(${raceClient.toString()})(${gapTrace.toString()});</script></section>`;
 }
 const css = `
 #gp{max-width:1190px;margin:auto;width:100%;min-width:0;line-height:1.5}
@@ -311,6 +359,20 @@ const css = `
 #gp legend,#gp form>label{font-weight:650;font-size:14px}
 #gp fieldset label{display:flex;align-items:center;gap:6px;min-width:0;min-height:44px;cursor:pointer;font-size:14px}
 #gp input{margin:0}
+#gp summary,#gp #season{cursor:pointer;padding:12px 0;color:var(--mint)}
+#gp #season{display:block}
+#gp .gp-lab,#gp #cup,#gp #review{border-block:1px solid var(--line);margin:12px 0;padding-bottom:6px}
+#gp .gp-lab label{display:block;font-size:14px;margin:12px 0}
+#gp .gp-lab b{float:right;font-weight:500;color:#ffdc40}
+#gp .gp-lab input[type=range]{width:100%;min-height:34px;accent-color:#ffdc40}
+#gp #cup table{width:100%;font-size:14px;text-align:right;margin:12px 0;border-collapse:collapse}
+#gp #cup th:first-child{text-align:left}
+#gp #cup td,#gp #cup th{padding:8px 2px;border-bottom:1px solid var(--line)}
+#gp #cup a[aria-current=true]{color:var(--text)}
+#gp #cup a{font-size:14px;padding:8px 0}
+#gp #review svg{width:100%;height:118px;display:block;margin:8px 0}
+#gp #review select{max-width:100%;flex:1}
+#gp #passes{max-height:144px;overflow:auto}
 #gp input[type=checkbox]{width:17px;height:17px;flex:none}
 #gp button,#gp select{font:inherit;font-size:15px;cursor:pointer;min-height:44px;border-radius:8px;padding:8px 12px;background:var(--surface);color:inherit;border:1px solid var(--line)}
 #gp form>label{display:block;margin:14px 0}
@@ -357,7 +419,7 @@ const css = `
 @media(max-width:840px){#gp .gp-layout{grid-template-columns:1fr;gap:20px;margin:18px 0}#gp fieldset label{font-size:13px}#gp button,#gp select{font-size:16px}#gp #race button{padding:6px 9px;font-size:14px}#gp .gp-table>div{font-size:clamp(11px,3vw,15px)}}
 `;
 
-function raceClient() {
+function raceClient(gapTrace) {
   const root = document.getElementById("gp");
   const q = (s) => root.querySelector(s);
   const {
@@ -378,13 +440,61 @@ function raceClient() {
   const t = (ko, eng) => (en ? eng : ko);
   const form = q("form"),
     status = q("[role=status]");
-  form.oninput = () => {
+  const lab = q(".gp-lab");
+  function tune(changed) {
+    if (!lab) return;
+    const enter = lab.querySelector("input");
+    const inputs = [...lab.querySelectorAll("[type=range]")];
+    if (inputs.includes(changed)) enter.checked = true;
+    let used = inputs.reduce((n, input) => n + Number(input.value), 0);
+    const over = used > 6;
+    for (const input of [changed, ...inputs]) {
+      if (used <= 6) break;
+      if (!inputs.includes(input)) continue;
+      const cut = Math.min(Number(input.value), used - 6);
+      input.value -= cut;
+      used -= cut;
+    }
+    const [p, l, a] = inputs.map((input) => Number(input.value));
+    const wing = a - 2,
+      sign = wing > 0 ? "+" : "";
+    const values = [
+      "+" + 2 * p + "%",
+      "−" + 3 * l + " kg",
+      sign + 4 * wing + "% / " + sign + 3 * wing + "%",
+    ];
+    inputs.forEach(
+      (input, i) =>
+        (input.parentElement.querySelector("b").textContent = values[i]),
+    );
+    q("#budget").textContent =
+      t("개발 예산 ", "Budget ") +
+      used +
+      "/6 · " +
+      (over
+        ? t(
+            "예산을 모두 썼습니다. 다른 항목을 먼저 낮춰 주세요.",
+            "Budget spent. Lower another setting first.",
+          )
+        : t("윙은 다운포스 / 저항 순입니다.", "Wing shows downforce / drag."));
+  }
+  tune();
+  form.oninput = (e) => {
+    tune(e.target);
     status.textContent = t(
       "적용 전까지 이전 경기 결과가 표시됩니다.",
       "Run the race to apply these changes.",
     );
   };
   form.onsubmit = (e) => {
+    if (form.querySelectorAll("input:checked").length > 6) {
+      e.preventDefault();
+      status.textContent = t(
+        "최대 6대까지 출전할 수 있습니다.",
+        "Enter up to six cars.",
+      );
+      return;
+    }
     if (!replay && form.querySelectorAll("input:checked").length < 2) {
       e.preventDefault();
       status.textContent = t(
@@ -397,7 +507,7 @@ function raceClient() {
   };
   const canvas = q("canvas"),
     play = q("#play"),
-    seek = q("[type=range]"),
+    seek = q(".gp-controls [type=range]"),
     duration = rows.at(-1).total;
   const feedback = q("#feedback"),
     manual = q("#manual"),
@@ -410,7 +520,12 @@ function raceClient() {
     const lock = (locked) => {
       for (const el of [seek, play, q("#finish"), q("#save"), q("#copy")])
         el.disabled = locked;
-      for (const el of [q("#rematch"), q(".gp-rematch"), q("#top-two")])
+      for (const el of [
+        q("#rematch"),
+        q(".gp-rematch"),
+        q("#top-two"),
+        q("#season"),
+      ])
         if (el) el.style.display = locked ? "none" : "";
     };
     lock(true);
@@ -604,6 +719,76 @@ function raceClient() {
       " · " +
       fmt(Math.floor(elapsed));
   }
+  let clipEnd = 0,
+    priorSpeed;
+  const review = q("#review");
+  const a = q("#car-a"),
+    b = q("#car-b");
+  const speed = q("#speed");
+  function resetClip() {
+    if (clipEnd) speed.value = priorSpeed;
+    clipEnd = 0;
+  }
+  function renderReview() {
+    if (a.value === b.value)
+      (this === a ? b : a).value = String((Number(a.value) + 1) % rows.length);
+    const left = rows[a.value],
+      right = rows[b.value];
+    const { samples, passes, peak } = gapTrace(left, right, count);
+    const chart = q("#review svg");
+    const y = (ms) => 50 - (46 * ms) / peak;
+    chart
+      .querySelector("polyline")
+      .setAttribute(
+        "points",
+        samples.map(([x, g]) => x + "," + y(g)).join(" "),
+      );
+    chart.querySelector("g").innerHTML = passes
+      .map(
+        (p) => '<path stroke="' + p.leader.color + '" d="M' + p.x + ' 0v100"/>',
+      )
+      .join("");
+    q("#scale").textContent =
+      t("위 ", "Above ") +
+      left.label +
+      " / " +
+      t("아래 ", "Below ") +
+      right.label +
+      " · ±" +
+      (peak / 1000).toFixed(3) +
+      " s";
+    const list = q("#passes");
+    list.replaceChildren();
+    if (!passes.length)
+      list.textContent = t(
+        "두 차의 순위가 바뀌지 않았습니다.",
+        "No position changes between these cars.",
+      );
+    for (const p of passes) {
+      const button = document.createElement("button");
+      button.textContent =
+        fmt(Math.round(p.time)) + " · " + p.leader.label + " ↗";
+      button.onclick = () => {
+        pause();
+        resetClip();
+        priorSpeed = speed.value;
+        speed.value = "0.5";
+        clipEnd = Math.min(duration, p.time + 2000);
+        elapsed = Math.max(0, p.time - 2000);
+        draw();
+        canvas.scrollIntoView({ block: "center" });
+        play.click();
+      };
+      list.append(button);
+    }
+  }
+  review.ontoggle = () => {
+    if (review.open) renderReview();
+  };
+  a.onchange = b.onchange = renderReview;
+  speed.onchange = () => {
+    clipEnd = 0;
+  };
   function pause() {
     playing = false;
     lights.hidden = true;
@@ -626,12 +811,15 @@ function raceClient() {
     lights.hidden = true;
     elapsed = Math.min(
       duration,
+      clipEnd || duration,
       elapsed + (now - last) * Number(q("#speed").value),
     );
     last = now;
     draw();
-    if (elapsed === duration) pause();
-    else frame = requestAnimationFrame(step);
+    if (elapsed === duration || (clipEnd && elapsed >= clipEnd)) {
+      pause();
+      resetClip();
+    } else frame = requestAnimationFrame(step);
   }
   play.onclick = () => {
     if (playing) return pause();
@@ -647,11 +835,13 @@ function raceClient() {
     frame = requestAnimationFrame(step);
   };
   seek.oninput = () => {
+    resetClip();
     elapsed = Number(seek.value);
     pause();
     draw();
   };
   q("#finish").onclick = () => {
+    resetClip();
     elapsed = duration;
     pause();
     draw();
