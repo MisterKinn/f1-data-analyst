@@ -103,6 +103,9 @@ export const gridCss = `
 .race-cover #what-if a[aria-current=true],.race-cover #what-if a:hover{color:var(--mint);border-color:var(--mint)}
 .race-cover #what-if b:before{content:"";display:inline-block;width:6px;height:6px;margin-right:10px;border:1px solid;border-radius:50%}
 .race-cover #what-if [aria-current=true] b:before{background:currentColor}
+.race-cover #what-if a:focus-visible{outline:2px solid var(--mint);outline-offset:-3px}
+.race-cover #what-if a[data-pending]{text-decoration:underline;text-underline-offset:5px;cursor:progress}
+.race-cover .grid-retry{display:inline-flex;align-items:center;min-height:44px;margin-inline-start:8px;color:var(--mint)}
 .race-screen{grid-area:1/2/3/3;min-width:0}
 .race-screen>small,.race-guide small{color:var(--mint);font-weight:700;letter-spacing:.045em}
 .race-screen h2,.race-guide h2,.race-sources h2{font-size:clamp(24px,2.35vw,36px);letter-spacing:-.04em;line-height:1.26;margin:6px 0 10px}
@@ -252,7 +255,7 @@ main.kb-cmp-view .kb-car{fill:#13bb9d!important}
 
 @media(max-width:900px){.grid-duel .ls-stage{gap:0}.grid-duel .ls-readout{grid-row:1}.grid-score>div:not(.grid-ribbon){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}.grid-links{gap:16px}.grid-duel .ls-map{max-height:32vh}.ls-stage,.ls-stage>*{min-width:0}.grid-strategy fieldset:not([hidden]){width:100%}}
 `;
-export function gridClient(lapReview, sectorTrace) {
+export function gridClient(lapReview, sectorTrace, bindMatchups) {
   const $ = (s) => document.querySelector(s),
     all = (s) => [...document.querySelectorAll(s)];
   const t = (ko, en) => (document.documentElement.lang === "en" ? en : ko);
@@ -481,7 +484,13 @@ export function gridClient(lapReview, sectorTrace) {
             !item.cars.every(id => typeof id === "string" && /^[\w-]+$/.test(id))) return;
         const p = new URLSearchParams({track:item.track,car:item.cars[0],vs:item.cars[1]});
         if (item.cars[2]) p.set("vs2",item.cars[2]);
-        const link = el("a","",t("최근 비교 이어보기","Resume comparison")+" · "+item.label+" ↗");
+        const featured = choices.find(choice => new URL(choice.href).search === "?"+p);
+        const localTrack = $("select[name=track] option[value='"+item.track+"']")?.textContent;
+        const sameLanguage = item.lang ? item.lang === document.documentElement.lang :
+          /[가-힣]/.test(item.label) === (document.documentElement.lang === "ko");
+        const label = featured?.dataset.pair || (sameLanguage ? item.label :
+          (localTrack || item.track)+" · "+item.cars.map(id=>/^\d{4}$/.test(id) ? "F1 "+id : id.toUpperCase()).join(" vs "));
+        const link = el("a","",t("최근 비교 이어보기","Resume comparison")+" · "+label+" ↗");
         link.href = "/simulation?"+p+"#compare";
         recent.replaceChildren(link,btn(t("이 기기에서 지우기","Forget on this device"), () => {
           try { localStorage.removeItem(recentKey); recent.hidden = true; }
@@ -512,39 +521,26 @@ export function gridClient(lapReview, sectorTrace) {
       link.href = today[2];
       link.textContent = today[3]+" ↗";
     }
-    let switching = false;
-    for (const choice of choices) choice.onclick = async event => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !window.kbHomeRace) return;
-      event.preventDefault();
-      if (switching || choice.getAttribute("aria-current") === "true") return;
-      switching = true;
-      stage.setAttribute("aria-busy", "true");
-      stage.inert = true;
-      $(".race-screen .grid-notes")?.remove();
-      takeaway.textContent = choice.dataset.pair + " · " + initialQuestion;
-      stage.dataset.rival = new URL(choice.href).searchParams.get("vs");
-      try {
-        const version = stage.querySelector('script[src*="/assets/lapsim-client.js"]')?.src;
-        try {
-          await window.kbHomeRace(choice.dataset.preview + (version ? new URL(version).search : ""));
-        } catch {
-          await window.kbHomeRace(choice.href);
-        }
+    bindMatchups(stage, choices, url => window.kbHomeRace(url), {
+      available: () => !!window.kbHomeRace,
+      pending(choice) {
+        takeaway.textContent = choice.dataset.pair + " · " + initialQuestion;
+      },
+      ready(choice) {
         picked = true;
-        for (const item of choices) item.setAttribute("aria-current", String(item === choice));
         $(".race-screen h2").textContent = choice.dataset.pair;
         $(".grid-choices .primary").href = choice.href;
-      } catch {
-        takeaway.textContent = t("대결을 불러오지 못했습니다. ", "Could not load this matchup. ");
-        const retry = el("a", "", t("비교 화면 열기", "Open comparison"));
-        retry.href = choice.href;
-        takeaway.append(retry);
-      } finally {
-        stage.inert = false;
-        stage.removeAttribute("aria-busy");
-        switching = false;
+      },
+      failed(choice) {
+        takeaway.textContent = choice.dataset.pair + " · " + t("대결을 불러오지 못했습니다.", "Could not load this matchup.");
+        const retry = el("button", "pill grid-retry", t("다시 시도", "Try again"));
+        retry.type = "button";
+        retry.onclick = () => { choice.focus({preventScroll:true}); choice.click(); };
+        const link = el("a", "grid-retry", t("비교 화면 열기", "Open comparison"));
+        link.href = choice.href;
+        takeaway.append(retry, link);
       }
-    };
+    });
   }
   const colors = ["#13bb9d", "#fa7351", "#9483ff"];
   // Match the replay's path order and the 60 distance intervals on its timing strip.
@@ -1276,7 +1272,7 @@ export function gridClient(lapReview, sectorTrace) {
     if ((!home && location.pathname === "/simulation") || picked) {
       try {
         localStorage.setItem(recentKey,JSON.stringify({
-          track:circuit,cars:[car,...rivals],label:home ? selectedPair.dataset.pair : track+" · "+rows.map(r=>r.car).join(" vs ")
+          track:circuit,cars:[car,...rivals],lang:document.documentElement.lang,label:home ? selectedPair.dataset.pair : track+" · "+rows.map(r=>r.car).join(" vs ")
         }));
         picked = false;
         showRecent?.();

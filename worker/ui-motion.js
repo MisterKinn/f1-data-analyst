@@ -309,6 +309,7 @@ export function uiMotionClient() {
   const label = () => { btn.textContent = timer ? t('❚❚ 자동 멈춤', '❚❚ Pause auto') : resumable ? t('▶ 자동 이어서', '▶ Resume auto') : t('▶ 자동', '▶ Auto'); btn.setAttribute('aria-pressed', String(!!timer)); };
   const set = v => { input.value = String(v); input.dispatchEvent(new Event('input', { bubbles: true })); };
   const halt = () => { clearInterval(timer); timer = null; label(); };
+  document.addEventListener('kb-sim-teardown', halt, {once:true});
   btn.addEventListener('click', () => {
    if (timer) { halt(); resumable = true; label(); return; }
    if (!resumable) set(min); resumable = false;

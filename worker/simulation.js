@@ -1439,7 +1439,7 @@ function computeView(K, data, state, R) {
 }
 
 // Browser controller
-function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, evolutionCurve, lineTrack, brakeZones, lapChannels, blendLine, blendOff, src) {
+function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, evolutionCurve, lineTrack, brakeZones, lapChannels, blendLine, blendOff, src, previewData) {
   // loaded by new Worker(): answer views, no page
   if (typeof document === 'undefined') { lapsimWorker(K, computeView, {renderMap, renderTrace, evolutionDelta, evolutionCurve, lineTrack, brakeZones, lapChannels, blendLine, blendOff}); return; }
   if (document.currentScript?.dataset.engine) {
@@ -1453,12 +1453,29 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
   const life = typeof AbortController === 'function' ? new AbortController() : null, on = life ? {signal: life.signal} : false;
   const go = (url, push, matchup = false) => {
     const navigation = window.kbLapNavigation = (window.kbLapNavigation || 0)+1;
-    return fetch(url, {credentials: 'same-origin'}).then(r => r.ok ? r.text() : Promise.reject()).then(html => {
+    const signal = matchup ? globalThis.AbortSignal?.timeout?.(12000) : undefined;
+    return fetch(url, {credentials: 'same-origin', signal}).then(r => r.ok ? r.text() : Promise.reject()).then(html => {
     if (life?.signal.aborted || navigation !== window.kbLapNavigation) return;
     const doc = new DOMParser().parseFromString(html, 'text/html'), next = doc.querySelector('[data-ls-page]'), cur = document.querySelector('[data-ls-page]'), script = next && next.querySelector('script[src*="/assets/lapsim-client.js"]');
     if (!next || !cur || !script) throw 0;
+    // Keep the live stage if an outdated or truncated preview arrives during deployment.
+    const stage = matchup && cur.closest('.grid-duel');
+    let preview;
+    if (stage) {
+      const client = stage.dataset.client || cur.querySelector('script[src*="/assets/lapsim-client.js"]')?.src;
+      if (script.src !== client || !next.querySelector('#lapsim-data')) throw new Error('Invalid preview');
+      preview = expandCircuit(JSON.parse(next.querySelector('#lapsim-data').textContent));
+      if (!preview?.track || !preview.cars?.[preview.carId] || !preview.cars[stage.dataset.rival] ||
+          !next.querySelector('[data-ls="map"]') || !next.querySelector('[data-ls="trace"]')) throw new Error('Incomplete preview');
+      stage.dataset.client = client;
+    }
     document.dispatchEvent(new CustomEvent('kb-sim-teardown')); if (life) life.abort(); if (W) W.terminate();
     const y = scrollY; script.remove(); cur.replaceWith(document.importNode(next, true)); if (!matchup) document.title = doc.title || document.title; if (push) history.pushState({kbLapsim: 1}, '', url); window.kbResult=null; window.gridFrame=window.gridReset=null; scrollTo(0, y);
+    if (stage) {
+      lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, evolutionCurve, lineTrack, brakeZones, lapChannels, blendLine, blendOff, src, preview);
+      for (const init of window.kbSimReinit || []) init();
+      return;
+    }
     const s = document.createElement('script'); s.src = script.src; s.onload = () => { (window.kbSimReinit || []).forEach(f => { try { f(); } catch (e) {} }); const t = document.querySelector('select[name="track"]'); if (t && push && t.offsetHeight) t.focus(); };
     return new Promise((resolve, reject) => {
       s.addEventListener('load', resolve);
@@ -1528,7 +1545,7 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
     const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; };
     box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
   }
-  const data = expandCircuit(JSON.parse(el.textContent));
+  const data = previewData || expandCircuit(JSON.parse(el.textContent));
   const q = s => document.querySelector('[data-ls="' + s + '"]'), evoKeys = Object.values(data.evoOf);
   // zone animation (owner 2026-11-16): a zone grows or shrinks along the line (400 ms) and OT marks fade and scale (250 ms) when SM / DRS /
   // OT options change; native WAAPI; instant for prefers-reduced-motion

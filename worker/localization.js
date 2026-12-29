@@ -1,6 +1,9 @@
 import {setupTranslations} from './briefing-guide.js';
 // Explicit translations shared by server markup and dynamic browser updates.
 export const translations = {
+ "대결을 불러오지 못했습니다.":"Could not load this matchup.",
+ "다시 시도":"Try again",
+ "비교 화면 열기":"Open comparison",
  "다른 차로 재대결":"Change rival",
  "서킷 · 차 변경":"Circuit & cars",
  "주행 설정":"Lap settings",
