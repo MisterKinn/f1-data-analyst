@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
 import worker from '../worker/index.js';
 import {championships} from '../worker/website.js';
 const get=(path,method='GET')=>worker.fetch(new Request('https://test'+path,{method}),{});
+test('Vercel routes /display before the wildcard that consumes its path query',()=>{
+ const {rewrites}=JSON.parse(readFileSync(new URL('../vercel.json',import.meta.url)));
+ const first=rewrites.find(route=>['/display','/:path*'].includes(route.source));
+ assert.deepEqual(first,{source:'/display',destination:'/api/index?__path=display'});
+});
 test('display links retain the requested local page and language in a new tab',async()=>{
  for(const path of ['/garage','/grand-prix','/strategy','/ai','/privacy','/story','/racing','/setup','/simulation','/bop','/championships/f1']){
   const req=new Request('https://test/display?mode=pc&path='+encodeURIComponent(path),{headers:{cookie:'kongboda_lang=en'}});

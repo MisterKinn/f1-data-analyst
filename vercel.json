@@ -29,6 +29,10 @@
       "destination": "/api/index?__path="
     },
     {
+      "source": "/display",
+      "destination": "/api/index?__path=display"
+    },
+    {
       "source": "/:path*",
       "destination": "/api/index?__path=:path"
     }
