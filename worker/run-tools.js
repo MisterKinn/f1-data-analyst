@@ -268,7 +268,9 @@ function runClient(config) {
     note = el("small"),
     status = el("small");
   status.setAttribute("role", "status");
+  const evidence = [];
   function result(item, summaryText, auto = true) {
+    evidence.length = 0;
     box.replaceChildren();
     bar.replaceChildren();
     status.textContent = "";
@@ -334,18 +336,16 @@ function runClient(config) {
     if (summaryText)
       bar.append(
         button(t("분석 질문 만들기", "Prepare an AI question"), () => {
-          const text =
-            item.title +
-            "\n" +
-            summaryText +
-            "\n" +
+          const text = [
+            item.title,
+            summaryText,
+            ...evidence,
             t(
-              "실측과 모델 가정을 구분해 결과의 원인과 다음에 바꿔볼 조건 한 가지를 설명해 주세요.",
-              "Separate observations from assumptions. Explain the result and suggest one change to test.",
-            ) +
-            "\n" +
-            location.origin +
-            item.path;
+              "실측과 모델 가정을 구분해 주세요. 차이는 위 수치로 계산하고 원인은 가설로 설명해 주세요. 전체 검증 오차를 이번 결과의 오차 범위로 쓰지 마세요. 외부 사실은 확인한 출처를 밝히고, 근거가 부족하면 무엇을 알 수 없는지 적어 주세요. 다음에 바꿔 볼 조건 한 가지를 제안해 주세요.",
+              "Separate observations from model assumptions. Calculate differences from the supplied values and treat causes as hypotheses. Aggregate validation error is not an interval for this result. Cite verified sources for external facts, state what is unknown and suggest one change to test.",
+            ),
+            location.origin + item.path,
+          ].join("\n");
           try {
             sessionStorage.setItem("kb-question-v1", text);
             location.assign("/ai#analysis");
@@ -376,6 +376,7 @@ function runClient(config) {
             : t("모델", "Model"),
       );
     badge.dataset.kind = kind;
+    evidence.push(badge.textContent + " · " + body);
     p.append(badge, body);
     box.prepend(p);
     if (warn) {
@@ -387,6 +388,7 @@ function runClient(config) {
         ),
       );
       caution.setAttribute("role", "alert");
+      evidence.push(caution.textContent);
       p.after(caution);
     }
   }
@@ -445,9 +447,21 @@ function runClient(config) {
       { path, title, ms, group: "lap/" + id + "/" + r.car },
       t("모델 한 랩 ", "Modeled lap ") +
         r.rows.map((x) => x.car + " " + x.lap.toFixed(3) + " s").join(" · ") +
-        (r.reference
-          ? "\n" + t("실측 ", "Recorded ") + r.reference + " s"
-          : ""),
+        "\n" +
+        (r.reference > 0
+          ? t("기준 차 실측 ", "Reference car recorded lap ") +
+            r.reference +
+            " s" +
+            (r.corrected
+              ? t(
+                  " · 실측에 맞춰 보정한 결과로 독립 예측이 아닙니다.",
+                  " · Calibrated to the recorded lap, not an independent prediction.",
+                )
+              : "")
+          : t(
+              "이 조건에서 기준 차와 대조할 실측 기록이 없습니다.",
+              "No matching recorded lap for the reference car under these conditions.",
+            )),
     );
     const error = config.errors[r.car];
     const source = error
@@ -456,7 +470,7 @@ function runClient(config) {
         " · " +
         config.calibration +
         " · " +
-        t("검증 RMS 오차 ", "Validation RMS error ") +
+        t("별도 검증 RMS 오차 ", "Held-out RMS error ") +
         error[0] +
         "% (n=" +
         error[1] +
@@ -711,10 +725,13 @@ function runClient(config) {
     const [date, error, n] = config.race;
     basis(
       "estimate",
-      "OpenF1 · " +
+      "TracingInsights · " +
         date +
         " · " +
-        t("전체 검증 RMS 오차 ", "Validation RMS error ") +
+        t(
+          "선두권 레이스 페이스 검증 RMS 오차 ",
+          "Leading race pace validation RMS error ",
+        ) +
         error +
         "% (n=" +
         n +
