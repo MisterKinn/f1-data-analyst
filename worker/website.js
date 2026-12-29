@@ -222,9 +222,11 @@ export function websiteRoute(request,identity={}){
  if(path==='/display'){
   const mode=url.searchParams.get('mode')==='pc'?'pc':'mobile';
   const target=url.searchParams.get('path')||'/';
-  const safe=/^\/(?:$|about$|guide$|resources$|simulation$|setup$|bop$|account$|championships\/[a-z0-9-]+$)/.test(target)?target:'/';
+  const safe=/^\/(?:$|garage$|grand-prix$|strategy$|racing$|ai$|privacy$|story$|about$|guide$|resources$|simulation$|setup$|bop$|account$|championships\/[a-z0-9-]+$)/.test(target)?target:'/';
   const width=mode==='pc'?1280:430;
-  return new Response(`<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,follow"><title>화면 보기 · 꽁보다 모터스포츠</title><style>body{margin:0;background:#0b0c0d;color:#fff;font:14px system-ui}nav{display:flex;align-items:center;gap:16px;padding:12px;position:sticky;top:0;background:#16181a;z-index:1}a{color:inherit;padding:8px}a[aria-current]{color:#00d2be}main{overflow:auto}iframe{display:block;width:${width}px;${mode==='mobile'?'max-width:100%;':''}height:100dvh;margin:auto;border:0}</style><main><iframe src="${safe}?view=${mode}" title="${mode==='pc'?'PC':'모바일'} 화면"></iframe></main></html>`,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}});
+  const lang=chooseLanguage(request);
+  const label=lang==='en'?(mode==='pc'?'PC view':'Mobile view'):(mode==='pc'?'PC 화면':'모바일 화면');
+  return new Response(`<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,follow"><title>${lang==='en'?'Display · Kongboda Motorsports':'화면 보기 · 꽁보다 모터스포츠'}</title><style>body{margin:0;background:#0b0c0d;color:#fff;font:14px system-ui}nav{display:flex;align-items:center;gap:16px;padding:12px;position:sticky;top:0;background:#16181a;z-index:1}a{color:inherit;padding:8px}a[aria-current]{color:#00d2be}main{overflow:auto}iframe{display:block;width:${width}px;${mode==='mobile'?'max-width:100%;':''}height:100dvh;margin:auto;border:0}</style><main><iframe src="${safe}?view=${mode}" title="${label}"></iframe></main></html>`,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}});
  }
  const authenticated=identity.google||platformIdentity(request);
  const user=authenticated?(localizedAccountName(chooseLanguage(request),authenticated,identity.accountInfo?.account,platformIdentity(request))||'내 계정'):null;
@@ -479,9 +481,9 @@ function websiteClient(teamLogoFor,gtTeamLogoFor,koreanStandingName,standingsKor
    {const en=document.documentElement.lang==='en';status.textContent=data.provider+' · '+(en?'after ':'')+(data.event||'Round '+data.round)+(en?'':' 이후')+(data.classification==='PROVISIONAL'?(en?' · provisional':' · 잠정'):'')+' · '+(en?'as of ':'')+new Date(data.retrieved_at).toLocaleString(en?'en-GB':'ko-KR',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})+(en?'':' 기준')+(data.stale?(en?' · re-checking automatically':' · 자동으로 다시 확인하는 중'):data.refreshing?(en?' · checking for new data':' · 새 자료 확인 중'):'');}
    lastLoaded=Date.now();lastVerified=lastLoaded-(Number(data.cache_age_seconds)||0)*1000;retry.hidden=!data.stale;refreshTimer=setTimeout(()=>{if(document.visibilityState!=='hidden')load(true);},data.stale?60000:300000);
   }catch(e){if(id!==sequence||e.name==='AbortError')return;if(lastVerified&&Date.now()-lastVerified>=86400000){target.replaceChildren();source.hidden=true;}status.textContent=background&&target.querySelector('table')?(document.documentElement.lang==='en'?'Refresh failed · previous standings':'최신 순위 확인 실패 · 이전 조회 결과 표시 중'):(document.documentElement.lang==='en'?'Standings unavailable. Retry or check the source.':'현재 순위를 불러올 수 없습니다. 다시 시도하거나 원문을 확인하세요.');if(!target.querySelector('table')&&['f1','wec'].includes(championship)){source.href=championship==='wec'?'https://www.fiawec.com/':'https://www.formula1.com/en/results/'+new Date().getUTCFullYear()+'/'+(selected==='drivers'?'drivers':'team');source.hidden=false;}retry.hidden=false;refreshTimer=setTimeout(()=>{if(document.visibilityState!=='hidden')load(true);},60000);}
-  finally{if(id===sequence)target.removeAttribute('aria-busy');}
+  finally{if(id===sequence){controller=null;target.removeAttribute('aria-busy');}}
  }
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastLoaded>=60000)load(true);});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!controller&&Date.now()-lastLoaded>=60000)load(true);});
  series.onchange=()=>{location.href='/racing?series='+encodeURIComponent(series.value)+'#series';};category.onchange=()=>load();retry.onclick=()=>load();choices(definitions[series.value]);load();
 }
 

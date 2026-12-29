@@ -66,7 +66,7 @@ test('baseline parity: public/personal HTML, all asset bodies and MCP protocol r
  try{
   const identities=[{}, {google:{sub:'fixture',email:'fixture@example.invalid',name:'Fixture'},accountInfo:{account:{id:'fixture',name:'Fixture',nameEn:'Fixture',appearance:'dark',identities:[{provider:'google',sub:'fixture'}],preferences:{drivers:[]}}}}, {google:{sub:'fixture',email:'fixture@example.invalid',name:'Fixture'},accountInfo:{account:{id:'fixture',name:'Fixture',deleted:true}}}];
   for(const identity of identities)for(const lang of ['ko','en'])for(const path of ['/','/account','/resources','/privacy','/guide','/missing']){
-   const request=new Request('https://fixture.invalid'+path+'?lang='+lang);
+   const request=new Request('https://fixture.invalid'+path,{headers:{cookie:'kongboda_lang='+lang}});
    await compare(websiteRoute(request,identity),original.websiteRoute(request,identity),`${path}/${lang}`);
   }
   for(const path of staticAssetPaths()){

@@ -1645,8 +1645,14 @@ function lapsimClient(K, computeView, renderMap, renderTrace, evolutionDelta, ev
         window.kbResult.reference=(!selected.series && selected.fix && data.driverQuali?.[String(selected.year)]?.[state.driver]?.lap) || ref?.realLap;
         window.kbResult.corrected=!!selected.fix;
       }
+      // A newer slider input can arrive before its animation frame submits the next calculation.
+      if (!pending) document.querySelectorAll('[data-evo-out]').forEach(o => {
+        const k = o.dataset.evoOut;
+        o.textContent = v.evo[k];
+        const i = document.querySelector('input[data-evo="' + k + '"]');
+        if (i && document.activeElement !== i) i.value = v.evo[k];
+      });
       document.dispatchEvent(new Event('kb-results'));
-      document.querySelectorAll('[data-evo-out]').forEach(o => { const k = o.dataset.evoOut; o.textContent = v.evo[k]; const i = document.querySelector('input[data-evo="' + k + '"]'); if (i && document.activeElement !== i) i.value = v.evo[k]; });
       }); });
   };
   // the lap work runs in a worker (same script); only the newest request is drawn. Without a worker, or if it fails, it runs here as before

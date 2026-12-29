@@ -174,7 +174,7 @@ export function uiMotionClient() {
 
  // 7. Simulation page: line draw, lap count-up, delta chip, lap replay. Read-only on the sim DOM.
  const parseLap = s => { const m = String(s).trim().match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/); return m ? (Number(m[1] || 0) * 60 + Number(m[2])) : NaN; };
- const fmtLap = v => { const m = Math.floor(v / 60), s = (v - m * 60).toFixed(3).padStart(6, '0'); return m + ':' + s; };
+ const fmtLap = v => { const ms = Math.round(v * 1000); return Math.floor(ms / 60000) + ':' + ((ms % 60000) / 1000).toFixed(3).padStart(6, '0'); };
  function simulation() {
   const lap = document.querySelector('[data-ls="lap"]'), mapBox = document.querySelector('[data-ls="map"]'), traceBox = document.querySelector('[data-ls="trace"]');
   if (!lap || !mapBox) return;
@@ -182,13 +182,14 @@ export function uiMotionClient() {
   let base = parseLap(lap.textContent), counting = false, written = '', chipTimer = null;
   const chip = el('span', 'kb-lap-delta'); chip.setAttribute('aria-hidden', 'true'); chip.setAttribute('data-no-translate', '');
   lap.after(chip);
-  new MutationObserver(() => {
+  const lapObserver = new MutationObserver(() => {
    if (counting && lap.textContent === written) return; counting = false; const v = parseLap(lap.textContent); if (!Number.isFinite(v) || !Number.isFinite(base)) { base = v; return; }
    const d = v - base; clearTimeout(chipTimer);
    if (Math.abs(d) < 0.0005) { chip.classList.remove('kb-show'); return; }
    chip.textContent = (d > 0 ? '+' : '−') + Math.abs(d).toFixed(3) + ' s'; chip.className = 'kb-lap-delta kb-show ' + (d < 0 ? 'kb-faster' : 'kb-slower');
    chipTimer = setTimeout(() => { chip.classList.remove('kb-show'); base = parseLap(lap.textContent); }, 2200);
-  }).observe(lap, { childList: true, characterData: true, subtree: true });
+  });
+  lapObserver.observe(lap, { childList: true, characterData: true, subtree: true });
   // Count-up once, when the readout is first seen.
   const countUp = () => {
    const target = parseLap(lap.textContent); if (!Number.isFinite(target) || reduce()) return;
@@ -263,27 +264,45 @@ export function uiMotionClient() {
   }
   function frame(now) {
    if (!rp.running) return;
-   const dur = rp.lapS / speedup() * 1000; rp.k = Math.min(1, rp.k + (now - rp.last) / dur); rp.last = now;
+   const dur = rp.lapS / speedup() * 1000; rp.k = Math.min(1, rp.k + Math.max(0, now - rp.last) / dur); rp.last = Math.max(now, rp.last);
    render(); if (rp.k >= 1) { pause(); return; } rp.raf = requestAnimationFrame(frame);
   }
-  function play() { if (rp.running || !ensure()) return; if (rp.k >= 1) rp.k = 0; rp.running = true; rp.last = performance.now(); label(); rp.raf = requestAnimationFrame(frame); }
+  function play() { cancelIntro(); if (document.hidden || rp.running || !ensure()) return; if (rp.k >= 1) rp.k = 0; rp.running = true; rp.last = performance.now(); label(); rp.raf = requestAnimationFrame(frame); }
   function pause() { rp.running = false; cancelAnimationFrame(rp.raf); label(); }
   function stop() { pause(); rp.k = 0; rp.car?.remove(); rp.cursor?.remove(); rp.car = rp.cursor = rp.model = null; seek.value = '0'; clock.textContent = ''; stopBtn.hidden = true; window.gridReset?.(); label(); }
-  function seekTo(k) { rp.k = Math.min(1, Math.max(0, k)); render(); if (rp.running) rp.last = performance.now(); label(); }
+  function seekTo(k) { cancelIntro(); rp.k = Math.min(1, Math.max(0, k)); render(); if (rp.running) rp.last = performance.now(); label(); }
   playBtn.addEventListener('click', () => rp.running ? pause() : play());
   stopBtn.addEventListener('click', stop);
   seek.addEventListener('input', () => seekTo(Number(seek.value) / 1000));
   // Click or drag on the speed trace jumps to that distance.
   const timeAtFrac = f => { let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (rp.model.fracAtTime(mid) < f) lo = mid; else hi = mid; } return (lo + hi) / 2; };
   const traceSeek = e => safe(() => { if (!ensure()) return; const svg = rp.model.trace, pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const x = pt.matrixTransform(svg.getScreenCTM().inverse()).x; const f = (x - rp.model.x0) / (rp.model.x1 - rp.model.x0); if (f < 0 || f > 1) return; seekTo(timeAtFrac(f)); });
-  if (traceBox) { traceBox.addEventListener('pointerdown', e => { if (!e.target.closest('svg.ls-trace')) return; traceSeek(e); const move = ev => traceSeek(ev), up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); }; addEventListener('pointermove', move); addEventListener('pointerup', up); }); }
+  let drag;
+  traceBox?.addEventListener('pointerdown', e => {
+   if (!e.target.closest('svg.ls-trace')) return;
+   drag?.abort(); drag = new AbortController();
+   const {signal} = drag;
+   traceSeek(e);
+   addEventListener('pointermove', traceSeek, {signal});
+   for (const event of ['pointerup','pointercancel','blur']) addEventListener(event, () => drag.abort(), {signal});
+  });
   // The simulator redraws map and trace on every change: keep the replay position and redraw the car.
   const redraw = () => { if (!rp.car) return; rp.model = null; render(); };
-  new MutationObserver(redraw).observe(mapBox, { childList: true });
-  if (traceBox) new MutationObserver(redraw).observe(traceBox, { childList: true });
+  const redrawObserver = new MutationObserver(redraw);
+  redrawObserver.observe(mapBox, { childList: true });
+  if (traceBox) redrawObserver.observe(traceBox, { childList: true });
   const escape = e => { if (e.key === 'Escape' && rp.car) stop(); };
   addEventListener('keydown', escape);
+  let manual = false;
+  function cancelIntro() { manual = true; clearTimeout(autoplay); }
+  const onVisibility = () => {
+   if (!document.hidden) return;
+   cancelIntro(); drag?.abort(); if (rp.running) pause();
+  };
+  document.addEventListener('visibilitychange', onVisibility);
   document.addEventListener('kb-sim-teardown', () => {
+   document.removeEventListener('visibilitychange', onVisibility);
+   drag?.abort(); lapObserver.disconnect(); redrawObserver.disconnect();
    removeEventListener('keydown', escape);
    io.disconnect(); clearTimeout(autoplay); clearTimeout(chipTimer);
    counting = false;
@@ -293,7 +312,7 @@ export function uiMotionClient() {
   label();
   // First view: draw the line, count up the lap, then replay once.
   let first = true, autoplay;
-  const io = new IntersectionObserver(entries => { if (!first || !entries.some(x => x.isIntersecting)) return; first = false; io.disconnect(); safe(drawOn); if (!document.querySelector('.grid-duel')) safe(countUp); if (!reduce()) autoplay = setTimeout(() => safe(play), 1300); }, { threshold: 0.35 });
+  const io = new IntersectionObserver(entries => { if (!first || !entries.some(x => x.isIntersecting)) return; first = false; io.disconnect(); safe(drawOn); if (!document.querySelector('.grid-duel')) safe(countUp); if (!manual && !reduce() && !document.hidden) autoplay = setTimeout(() => safe(play), 1300); }, { threshold: 0.35 });
   io.observe(mapBox);
  }
 
@@ -309,9 +328,14 @@ export function uiMotionClient() {
   const label = () => { btn.textContent = timer ? t('❚❚ 자동 멈춤', '❚❚ Pause auto') : resumable ? t('▶ 자동 이어서', '▶ Resume auto') : t('▶ 자동', '▶ Auto'); btn.setAttribute('aria-pressed', String(!!timer)); };
   const set = v => { input.value = String(v); input.dispatchEvent(new Event('input', { bubbles: true })); };
   const halt = () => { clearInterval(timer); timer = null; label(); };
-  document.addEventListener('kb-sim-teardown', halt, {once:true});
+  const onVisibility = () => { if (document.hidden && timer) { resumable = true; halt(); } };
+  document.addEventListener('visibilitychange', onVisibility);
+  document.addEventListener('kb-sim-teardown', () => {
+   document.removeEventListener('visibilitychange', onVisibility); halt();
+  }, {once:true});
   btn.addEventListener('click', () => {
-   if (timer) { halt(); resumable = true; label(); return; }
+   if (document.hidden) return;
+   if (timer) { resumable = true; halt(); return; }
    if (!resumable) set(min); resumable = false;
    timer = setInterval(() => { const v = Math.min(max, Number(input.value) + step); set(v); if (v >= max) halt(); }, 130);
    label();

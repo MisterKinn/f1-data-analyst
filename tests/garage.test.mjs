@@ -1,6 +1,66 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { garageRun, garagePage, points } from "../worker/garage.js";
+import { runInNewContext } from "node:vm";
+
+test("ghost playback pauses while hidden, resumes from the same time and tolerates a collapsed canvas", () => {
+  const html = garagePage({}, "en");
+  const listeners = {}, nodes = {}, frames = new Map();
+  const context = new Proxy({}, { get: () => () => {} });
+  const canvas = { clientWidth: 400, clientHeight: 300, getContext: () => context };
+  const document = {
+    hidden: false,
+    addEventListener: (event, fn) => { listeners[event] = fn; },
+    createElement: tag => tag === "canvas" ? { getContext: () => context } : {},
+    querySelector: s => nodes[s.slice(8)] ??= { closest: () => ({ append() {} }) },
+  };
+  nodes.canvas = canvas;
+  nodes["#garage-data"] = { textContent: html.match(/id="garage-data">(.+?)<\/script>/s)[1] };
+  nodes["#rate"] = { value: "1" };
+  let resize, now = 0, id = 0;
+  runInNewContext(html.match(/<script>(.*?)<\/script>/s)[1], {
+    document, devicePixelRatio: 1, performance: { now: () => now },
+    ResizeObserver: class { constructor(fn) { resize = fn; } observe() {} },
+    requestAnimationFrame: fn => { frames.set(++id, fn); return id; },
+    cancelAnimationFrame: key => frames.delete(key),
+  });
+  const step = () => {
+    const fn = frames.get(id);
+    frames.delete(id);
+    fn(now += 1000);
+  };
+  nodes["#play"].onclick();
+  step();
+  document.hidden = true;
+  listeners.visibilitychange();
+  assert.equal(frames.size, 0);
+  assert.match(nodes["#elapsed"].textContent, /^1\.0 /);
+  now += 120000;
+  document.hidden = false;
+  listeners.visibilitychange();
+  assert.equal(frames.size, 0);
+  nodes["#play"].onclick();
+  step();
+  assert.match(nodes["#elapsed"].textContent, /^2\.0 /);
+  canvas.clientWidth = 0;
+  resize();
+  assert.equal(canvas.width, 400);
+  nodes["#reset"].onclick();
+  assert.equal(frames.size, 0);
+  assert.equal(nodes["#leader"].textContent, "Start");
+});
+
+test("garage fragments isolate language, opponents, tracks and car parameters", () => {
+  const original = garagePage({}, "ko");
+  assert.equal(garagePage({ hp: "680.1", extra: "ignored" }, "ko"), original);
+  assert.notEqual(garagePage({}, "en"), original);
+  for (const q of [{ hp: 820 }, { mass: 810 }, { drag: 1.55 }, { down: 8 },
+    { track: "suzuka" }, { r2: "spa-francorchamps" }, { r3: "silverstone" },
+    { vs: "2026" }, { third: "2027" }]) {
+    assert.notEqual(garagePage(q, "ko"), original, JSON.stringify(q));
+  }
+  assert.equal(garagePage({}, "ko"), original);
+});
 
 test("timing trace and section sums match the model lap and round results", () => {
   const a = garageRun();

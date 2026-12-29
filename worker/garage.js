@@ -39,7 +39,7 @@ export function points(times) {
     );
   });
 }
-export function garageRun(q = {}) {
+function garageSettings(q = {}) {
   const input = {};
   for (const [key, , , , min, max, initial] of fields) {
     const n = Number(q[key]);
@@ -62,6 +62,14 @@ export function garageRun(q = {}) {
       : vs === "2026"
         ? "2025"
         : "2026";
+  return { input, ids, vs, third };
+}
+
+export function garageRun(q) {
+  return runRounds(garageSettings(q));
+}
+
+function runRounds({ input, ids, vs, third }) {
   const k = lapsimKernel(),
     env = k.conditionsFromWeather({
       pressureHpa: 1013,
@@ -145,11 +153,27 @@ const css = `
 @media(max-height:480px){#garage .race:is(:fullscreen,.big){gap:4px;padding:6px 12px}#garage .race:is(:fullscreen,.big) .note{display:none}}
 `;
 
+// Only the public race fragment is deterministic. Keep account navigation and
+// request metadata outside the cache. At most 16 × 128 Ki characters per worker.
+const fragments = new Map();
 export function garagePage(query, lang) {
+  const settings = garageSettings(query);
+  const key = JSON.stringify([lang === "en", settings]);
+  const hit = fragments.get(key);
+  const html = hit ?? renderGarage(settings, lang);
+  if (html.length <= 128 * 1024) {
+    fragments.delete(key);
+    fragments.set(key, html);
+    if (fragments.size > 16) fragments.delete(fragments.keys().next().value);
+  }
+  return html;
+}
+
+function renderGarage(settings, lang) {
   const en = lang === "en",
     t = (k, e) => (en ? e : k);
   const { input, vs, third, rounds, totals, changes, split, times, x, y } =
-    garageRun(query);
+    runRounds(settings);
   const names = [t("내 차", "Custom"), rivals[vs], rivals[third]];
   const fmt = (ms) =>
     Math.floor(ms / 60000) +
@@ -291,20 +315,30 @@ function garageClient() {
   }
   const canvas = $("canvas"),
     ctx = canvas.getContext("2d"),
+    leader = $("#leader"),
+    clock = $("#elapsed"),
+    seek = $("#seek"),
+    rate = $("#rate"),
+    playButton = $("#play"),
     base = document.createElement("canvas");
   let points,
+    width, height, pixelRatio,
     elapsed = 0,
     last,
     playing = false,
     frame;
   function resize() {
-    const ratio = Math.min(2, devicePixelRatio);
-    canvas.width = base.width = canvas.clientWidth * ratio;
-    canvas.height = base.height = canvas.clientHeight * ratio;
+    const ratio = Math.min(2, devicePixelRatio), w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h || (w === width && h === height && ratio === pixelRatio)) return;
+    width = w;
+    height = h;
+    pixelRatio = ratio;
+    canvas.width = base.width = w * ratio;
+    canvas.height = base.height = h * ratio;
     const c = base.getContext("2d");
     c.scale(ratio, ratio);
     ctx.scale(ratio, ratio);
-    points = drawMap(c, canvas.clientWidth, canvas.clientHeight, 6);
+    points = drawMap(c, w, h, 6);
     paint();
   }
   function position(a) {
@@ -323,10 +357,9 @@ function garageClient() {
     return fn(j) + (fn(Math.min(n, j + 1)) - fn(j)) * (i - j);
   }
   function paint() {
-    const w = canvas.clientWidth,
-      h = canvas.clientHeight;
-    ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(base, 0, 0, w, h);
+    if (!points) return;
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(base, 0, 0, width, height);
     const pos = times.map(position);
     pos.forEach((v, j) => {
       ctx.beginPath();
@@ -354,7 +387,7 @@ function garageClient() {
         ? (Math.round(times[0][n] * 1000) - Math.round(times[1][n] * 1000)) /
           1000
         : at(Math.min(...pos), gap);
-    $("#leader").textContent =
+    const label =
       elapsed === 0
         ? t("출발선", "Start")
         : Math.abs(d) < 0.0005
@@ -363,14 +396,16 @@ function garageClient() {
             "  " +
             Math.abs(d).toFixed(3) +
             t("초 앞섬", " s ahead");
-    $("#elapsed").textContent =
+    const time =
       elapsed.toFixed(1) + " / " + duration.toFixed(1) + " s";
-    $("#seek").value = (elapsed / duration) * 10000;
+    if (leader.textContent !== label) leader.textContent = label;
+    if (clock.textContent !== time) clock.textContent = time;
+    seek.value = (elapsed / duration) * 10000;
   }
   function tick(now) {
     elapsed = Math.min(
       duration,
-      elapsed + ((now - last) * Number($("#rate").value)) / 1000,
+      elapsed + (Math.max(0, now - last) * Number(rate.value)) / 1000,
     );
     last = now;
     paint();
@@ -385,17 +420,21 @@ function garageClient() {
       last = performance.now();
       frame = requestAnimationFrame(tick);
     }
-    $("#play").textContent = on
+    const label = on
       ? t("일시정지", "Pause")
       : t("고스트 재생", "Play ghosts");
+    if (playButton.textContent !== label) playButton.textContent = label;
   }
-  $("#play").onclick = () => play(!playing);
+  playButton.onclick = () => play(!playing);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && playing) play(false);
+  });
   $("#reset").onclick = () => {
     play(false);
     elapsed = 0;
     paint();
   };
-  $("#seek").oninput = (e) => {
+  seek.oninput = (e) => {
     play(false);
     elapsed = duration * (e.target.value / 10000);
     paint();

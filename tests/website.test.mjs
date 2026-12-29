@@ -3,6 +3,19 @@ import {test} from 'node:test';
 import worker from '../worker/index.js';
 import {championships} from '../worker/website.js';
 const get=(path,method='GET')=>worker.fetch(new Request('https://test'+path,{method}),{});
+test('display links retain the requested local page and language in a new tab',async()=>{
+ for(const path of ['/garage','/grand-prix','/strategy','/ai','/privacy','/story','/racing','/setup','/simulation','/bop','/championships/f1']){
+  const req=new Request('https://test/display?mode=pc&path='+encodeURIComponent(path),{headers:{cookie:'kongboda_lang=en'}});
+  const html=await (await worker.fetch(req,{})).text();
+  assert.ok(html.includes('src="'+path+'?view=pc"'),path);
+  assert.match(html,/<html lang="en">/);
+  assert.match(html,/title="PC view"/);
+ }
+ for(const path of ['//example.invalid','/api/unknown','/garage?view=pc','/missing']){
+  const html=await (await get('/display?path='+encodeURIComponent(path))).text();
+  assert.match(html,/src="\/\?view=mobile" title="모바일 화면"/);
+ }
+});
 test('only translated pages load the translation client',async()=>{
  const korean=await (await get('/')).text();
  const english=await (await worker.fetch(new Request('https://test/',{headers:{cookie:'kongboda_lang=en'}}),{})).text();
